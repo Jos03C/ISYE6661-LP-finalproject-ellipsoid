@@ -1,0 +1,2294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Ellipsoid Method · A feasibility lab</title>
+<meta name="description" content="Explore central cuts, affine normalization, and the ellipsoid algorithm for linear feasibility in two and three dimensions.">
+<style>
+:root {
+  color-scheme: light;
+  --ink:#172133; --muted:#526279; --line:#dbe3ee; --paper:#f4f7fc;
+  --white:#fff; --navy:#233e80; --old:#5272a0; --keep:#008575;
+  --next:#6244cd; --bad:#b43b42; --poly:#2d7d45;
+  --bluewash:#edf2ff; --shadow:0 12px 34px #1c34580d;
+  font-family:"Avenir Next","Segoe UI",system-ui,sans-serif;
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0;background:var(--paper);color:var(--ink);font-size:16px;line-height:1.5}
+button,input,select {font:inherit}
+button,select {cursor:pointer}
+button,select,a,input {outline-offset:4px}
+button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible,canvas:focus-visible {outline:3px solid #6586ed}
+button:disabled {opacity:.44;cursor:default}
+a {color:var(--navy)}
+.wrap {width:calc(100% - 2 * clamp(20px,5vw,72px));max-width:1180px;margin-inline:auto}
+header {background:var(--white);border-bottom:1px solid var(--line)}
+.masthead {padding:30px 0 25px;display:flex;justify-content:space-between;align-items:end;gap:24px}
+h1,h2,h3,p {margin:0}
+h1,h2 {font-family:Georgia,"Times New Roman",serif;letter-spacing:-.035em}
+h1 {font-size:clamp(2.5rem,5.3vw,4.6rem);font-weight:500;line-height:1.02}
+h2 {font-size:clamp(1.65rem,3vw,2.2rem);font-weight:500;line-height:1.13}
+h3 {font-size:.99rem;letter-spacing:-.015em}
+.subtitle {color:var(--muted);margin-top:9px;max-width:52ch}
+.dimension {flex:none}
+.dimension>span,.group-label {display:block;font-weight:700;font-size:.86rem;margin-bottom:5px}
+.segment {display:inline-flex;border:1px solid var(--line);border-radius:10px;padding:3px;background:#eef3f9;gap:3px}
+.segment button,.tabbar button,.steps button {border:0;background:transparent;color:var(--muted);font-weight:650}
+.segment button {padding:6px 12px;min-width:53px;border-radius:7px}
+.segment button[aria-pressed=true] {background:var(--white);color:var(--navy);box-shadow:0 1px 4px #20335823}
+.tabbar {display:flex;gap:24px;overflow:auto}
+.tabbar button {white-space:nowrap;padding:13px 1px 12px;border-bottom:3px solid transparent;text-align:left}
+.tabbar button[aria-selected=true] {border-bottom-color:var(--navy);color:var(--navy)}
+main {padding:22px 0 28px}
+.section-head {margin:0 0 15px}
+.section-head p {color:var(--muted);margin-top:4px}
+.panel {display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.graph-card,.card,.reading {background:var(--white);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.graph-card {overflow:hidden;min-width:0}
+.graph-bar {min-height:57px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 14px;border-bottom:1px solid var(--line)}
+.graph-bar h3 {padding:3px 0}
+.steps {display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.steps button {border-radius:7px;padding:5px 9px;font-size:.86rem;white-space:nowrap}
+.steps button[aria-pressed=true] {background:var(--bluewash);color:var(--navy)}
+.graph {position:relative;min-width:0;background:#f8faff;overflow:hidden}
+.graph+.graph {border-left:1px solid var(--line)}
+.graph-label {position:absolute;z-index:1;top:11px;left:12px;border:1px solid #dae4f3;border-radius:7px;background:#ffffffee;
+  padding:4px 8px;font-size:.84rem;font-weight:700;color:var(--navy);pointer-events:none}
+canvas {display:block;width:100%;height:clamp(365px,46vw,500px);touch-action:auto}
+canvas.rotatable {cursor:grab;touch-action:pan-y}
+canvas.dragging {cursor:grabbing}
+.graph-row {display:grid;grid-template-columns:1fr 1fr}
+.graph-row canvas {height:clamp(300px,41vw,435px)}
+.graph-footer {border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.legend {display:flex;gap:7px 15px;flex-wrap:wrap;color:var(--muted);font-size:.84rem}
+.key {display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.key > .key-marker {width:14px;height:0;border-top:2px solid currentColor;display:inline-block}
+.key > .key-marker.dash {border-top-style:dashed}
+.key > .key-marker.fill {height:10px;width:11px;border-radius:2px;background:color-mix(in srgb,currentColor 24%,white);border:1px solid}
+.key > .key-marker.dot {height:8px;width:8px;background:currentColor;border-radius:50%;border:0}
+.view-help {font-size:.79rem;color:var(--muted);text-align:right}
+.card {padding:15px 16px;margin-bottom:14px}
+.card h3 {margin-bottom:8px}
+.card p {color:var(--muted);font-size:.91rem}
+.card p + p {margin-top:7px}
+.controls label {display:block;margin:10px 0 7px;color:var(--ink);font-size:.91rem;font-weight:650}
+.controls label:first-child {margin-top:0}
+.controls output {float:right;font-variant-numeric:tabular-nums;color:var(--navy)}
+input[type=range] {width:100%;display:block;margin:5px 0 1px;accent-color:var(--navy);cursor:pointer}
+.controls select {width:100%;border:1px solid #c9d5e4;border-radius:8px;padding:6px 30px 6px 9px;color:var(--ink);appearance:none;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23526279' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") right 8px center/16px no-repeat}
+.btn,.primary {border:1px solid #c7d4e5;border-radius:8px;background:var(--white);color:var(--navy);padding:6px 10px;font-size:.88rem;font-weight:650}
+.btn:hover:not(:disabled) {background:var(--bluewash)}
+.primary {background:var(--navy);border-color:var(--navy);color:var(--white)}
+.primary:hover:not(:disabled) {background:#1a2e65}
+.actions {display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.stats {display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin:10px 0 7px}
+.stats div {background:#f2f5fc;padding:6px 8px;border-radius:7px;min-width:0}
+.stats span {display:block;font-size:.77rem;color:var(--muted)}
+.stats strong {display:block;font-variant-numeric:tabular-nums;font-size:1.04rem;overflow-wrap:anywhere}
+.formula {font:1rem/1.45 Cambria,Georgia,serif;display:block;color:var(--ink);margin:7px 0;overflow-wrap:anywhere}
+.formula.output {font-variant-numeric:tabular-nums}
+.callout {border-left:3px solid var(--keep);padding:6px 0 6px 9px;margin-top:9px}
+.callout[data-kind=bad] {border-color:var(--bad)}
+.callout[data-kind=good] {border-color:var(--poly)}
+.callout strong {font-size:.91rem;display:block}
+.progress-card {padding:11px 14px 13px;border-top:1px solid var(--line)}
+.progress-head {display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.progress-controls {display:flex;gap:6px;flex-wrap:wrap}
+.round {font-size:.87rem;font-weight:700;color:var(--navy)}
+.constraint-list {list-style:none;margin:7px 0 0;padding:0;max-height:185px;overflow:auto}
+.constraint-list li {display:flex;justify-content:space-between;gap:5px;font: .82rem/1.42 ui-monospace,SFMono-Regular,Consolas,monospace;padding:4px 4px;border-bottom:1px solid #edf1f6}
+.constraint-list li.selected {background:#fff0ee;color:#9f3039;font-weight:700}
+.constraint-list li.violated {color:#9f3039}
+.constraint-list .identifier {min-width:2.25ch}
+.constraint-list .inequality {flex:1}
+.constraint-list .verdict {min-width:2.8ch;text-align:right}
+details {color:var(--muted);font-size:.88rem;margin-top:8px}
+summary {font-weight:650;color:var(--navy);cursor:pointer}
+details p {margin-top:6px}
+.reading {padding:14px 17px;margin-top:17px}
+.reading:not([open]) {box-shadow:none}
+.reading summary {font-size:.92rem}
+.reading-body {display:grid;grid-template-columns:240px 1fr;gap:22px;align-items:center;margin-top:9px}
+.reading figure {margin:0;text-align:center}
+.reading img {width:auto;max-width:100%;height:195px}
+.reading figcaption {color:var(--muted);font-size:.79rem}
+.reading p {margin:6px 0;max-width:75ch}
+@media(max-width:950px) {
+  .panel {grid-template-columns:minmax(0,1fr) 255px;gap:12px}
+  .card {padding:12px}
+  .graph-bar,.graph-footer {padding-left:10px;padding-right:10px}
+}
+@media(max-width:760px) {
+  .panel {grid-template-columns:minmax(0,1fr)}
+  .sidebar {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .card {margin-bottom:0}
+  .masthead {padding-top:22px;padding-bottom:17px}
+  .tabbar {gap:16px}
+  canvas {height:390px}
+}
+@media(max-width:490px) {
+  .masthead {align-items:start;flex-direction:column;gap:12px}
+  .dimension {display:flex;align-items:center;gap:8px}
+  .dimension>span {margin:0}
+  .sidebar {grid-template-columns:1fr}
+  .graph-bar {align-items:flex-start;flex-direction:column;gap:3px}
+  .graph-row {grid-template-columns:1fr}
+  .graph+.graph {border-left:0;border-top:1px solid var(--line)}
+  .graph-row canvas,canvas {height:315px}
+  .graph-footer {align-items:flex-start;flex-direction:column;gap:5px}
+  .view-help {text-align:left}
+  .reading-body {grid-template-columns:1fr;gap:8px}
+}
+
+.editor{margin-bottom:18px}.panel>*{min-width:0}.dimension{max-width:100%;flex-wrap:wrap}.masthead{min-width:0}.tabbar{max-width:100%}#playground .sidebar{overflow-wrap:anywhere}.editor-inner{padding:16px}.table-scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:6px;text-align:left}td input{width:100%;min-width:70px;border:1px solid var(--line);border-radius:6px;padding:7px}input[aria-invalid=true]{border:2px solid var(--bad)}td select,select#learning-mode,#preset-to-load,#custom-choice{padding:6px;border:1px solid var(--line);border-radius:7px;background:white}.row-id{font-size:.82rem;color:var(--muted)}.note{font-size:.8rem;color:var(--muted);margin-top:8px}#input-message{margin-top:10px;color:var(--navy)}#math-info,#hull-info,#certificate{overflow-wrap:anywhere}#custom-search:not([hidden])~aside .card:last-child{display:none}#learning-mode{display:block;margin-bottom:10px}#custom-status{min-height:3em}#custom-round-label{display:block;margin-top:12px;font-size:.85rem}#reference{overflow-wrap:anywhere}#manual-radius{width:100%;margin:8px 0;padding:6px}#custom-constraints li{gap:14px}#custom-search-intro{padding:12px}.editor-inner button{min-height:36px}
+
+/* Contextual mathematical help */
+[data-help]:focus-visible,.help-touch:focus-visible{outline:2px solid #6244cd;outline-offset:3px}
+.math-tooltip{position:fixed;z-index:1000;max-width:min(330px,calc(100vw - 24px));box-sizing:border-box;padding:12px 14px;border-radius:9px;background:#203047;color:#fff;font-size:14px;line-height:1.5;box-shadow:0 5px 22px #15243c40;text-align:left;overflow-wrap:anywhere;max-height:calc(100dvh - 24px);overflow:auto}
+.math-tooltip[hidden]{display:none}.help-touch{display:none;border:1px solid #8290a0;border-radius:50%;background:white;color:#344963;font-size:12px;line-height:18px;width:20px;height:20px;padding:0;margin-left:5px;vertical-align:middle}
+@media(pointer:coarse){.help-touch{display:inline-block}}
+#input-body input {width:7ch}
+.formula math {margin:.4rem 0;text-align:start;min-width:max-content}
+.formula:has(math) {overflow-x:auto}
+.lesson-workbench {grid-column:1/-1}
+.lesson-workbench .stats {grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))}
+.lesson-study {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;margin-top:1rem}
+.lesson-study>* {min-width:0}
+.lesson-study .practice {margin:0}
+.cut-parameters {border:0;margin:.55rem 0;padding:0;min-width:0}
+.cut-parameters legend {font-weight:700;font-size:.85rem}
+.cut-fields {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
+.cut-control-row {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.cut-control-row h3,.cut-control-row label {margin:0}
+.cut-control-row .btn {padding:3px 7px;font-size:.75rem}
+.cut-control-row output {font-size:.78rem;color:var(--navy)}
+.cut-direction {border-top:1px solid var(--line);padding-top:.55rem;margin-top:.55rem}
+.cut-direction h4 {margin:0 0 .35rem;font-size:.85rem}
+.cut-halfspace {margin:.3rem 0;overflow-x:auto}
+.cut-readouts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:10px;margin:.65rem 0}
+.cut-readouts>div {background:#f2f5fc;border-radius:7px;padding:.55rem .75rem;min-width:0}
+.cut-readouts .formula {overflow-x:auto}
+.cut-layers {display:grid;gap:.45rem;margin-top:.8rem}
+.cut-layers label {display:flex;align-items:center;gap:.45rem}
+@media (max-width:860px) {
+  .lesson-study {grid-template-columns:minmax(0,1fr);gap:16px}
+}
+.setup-panel {grid-template-columns:minmax(0,1fr) minmax(250px,300px)}
+.setup-panel:has(#custom-editor:not([hidden])) {grid-template-columns:minmax(0,1fr) minmax(360px,42%)}
+.setup-controls {grid-area:1 / 2}
+.setup-graph {grid-area:1 / 1}
+#playground-canvas,#search-canvas {height:clamp(270px,39vh,380px)}
+@media (max-width:760px) {
+  .setup-panel,.setup-panel:has(#custom-editor:not([hidden])) {grid-template-columns:minmax(0,1fr)}
+  .setup-controls,.setup-graph {grid-area:auto}
+  #playground-canvas,#search-canvas {height:clamp(235px,35vh,300px)}
+}
+.controls #load-preset {width:auto}
+.setup-graph-footer {flex-wrap:wrap;gap:10px}
+#open-simulator {margin-inline-start:auto;flex-shrink:0}
+.map-steps {margin:.65rem 0 0}
+.map-steps dt {font-size:.87rem;font-weight:700}
+.map-steps dd {margin:0}
+.map-steps dd p {font-size:.85rem;margin:.2rem 0}
+.map-steps dd + dt {border-top:1px solid var(--line);padding-top:.55rem;margin-top:.55rem}
+.map-steps .formula math {display:inline math;margin:.25rem .55rem .25rem 0}
+#map .graph-row {gap:12px;padding:12px}
+#map .graph-row .graph {min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:10px}
+#map .graph-row canvas {height:clamp(260px,35vh,345px)}
+.map-equations .map-steps {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.map-equations .map-steps>div+div {border-inline-start:1px solid var(--line);padding-inline-start:16px}
+@media (max-width:700px) {
+  #map .graph-row {gap:8px;padding:8px}
+  #map .graph-row canvas {height:clamp(220px,33vh,280px)}
+  .map-equations .map-steps {grid-template-columns:1fr;gap:12px}
+  .map-equations .map-steps>div+div {border-inline-start:0;padding-inline-start:0;border-top:1px solid var(--line);padding-top:12px}
+}
+.map-workbench {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px}
+.map-workbench>* {min-width:0}
+.matrix-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr));gap:12px}
+.matrix-grid .matrix {width:100%;border:1px solid var(--line);border-radius:8px;padding:4px}
+.matrix-grid td,.eigen-table td,.eigen-table th {padding:.3rem .45rem}
+.matrix-grid .matrix caption,.eigen-table caption {margin-bottom:.3rem}
+.eigen-table {margin-top:1rem;width:100%;font-variant-numeric:tabular-nums}
+.eigen-table caption,.eigen-table th {text-align:left}
+.eigen-table thead th:not(:first-child),.eigen-table td {text-align:right}
+.eigen-table th:not(:first-child),.eigen-table td {width:16%}
+.eigen-table thead th {border-bottom:1px solid var(--line)}
+.eigen-guide {margin:.6rem 0 0;font-size:.85rem}
+.eigen-table tbody th {font-weight:400;white-space:nowrap}
+#map-point-values {margin-bottom:0;overflow-wrap:anywhere}
+@media (max-width:860px) {
+  .map-workbench {grid-template-columns:minmax(0,1fr);gap:16px}
+}
+.matrix {margin-top:.65rem;font-variant-numeric:tabular-nums}
+.matrix caption {font-weight:700;text-align:left}
+.matrix td {text-align:right}
+#map:has(.practice[open]) #map-point-values,
+#search:has(.practice[open]) #search-status {display:none}
+.practice {margin:.75rem 0}
+.practice form {display:grid;gap:.5rem}
+.practice label {display:grid;gap:.25rem}
+.practice-highlight .graph {outline:2px solid #a76419;outline-offset:-2px}
+.practice-highlight #constraint-list .violated {outline:1px solid #a76419}
+.try-again [role=status] {color:#8a4314}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="masthead">
+      <div>
+        <h1>The Ellipsoid Method</h1>
+      </div>
+      <div class="dimension">
+        <span id="dimension-label">Dimension</span>
+        <div class="segment" role="group" aria-labelledby="dimension-label">
+          <button type="button" data-dim="2" aria-pressed="true">2D</button>
+          <button type="button" data-dim="3" aria-pressed="false">3D</button>
+        </div>
+      </div>
+    </div>
+    <nav class="tabbar" aria-label="Lessons" role="tablist">
+      <button id="tab-cut" type="button" role="tab" aria-controls="cut" aria-selected="true">Ellipsoid Construction</button>
+      <button id="tab-map" type="button" role="tab" aria-controls="map" aria-selected="false" tabindex="-1">Affine Transformation</button>
+      <button id="tab-playground" type="button" role="tab" aria-controls="playground" aria-selected="false" tabindex="-1">Set Constraints</button>
+      <button id="tab-search" type="button" role="tab" aria-controls="search" aria-selected="false" tabindex="-1">Algorithm Simulator</button>
+    </nav>
+  </div>
+</header>
+<div class="wrap"><main>
+  <section id="cut" role="tabpanel" aria-labelledby="tab-cut">
+    <div class="panel">
+      <article class="graph-card">
+        <div class="graph-bar">
+          <h3>Central cut · Figure 10.6</h3>
+        </div>
+        <div class="graph"><canvas id="cut-canvas" tabindex="0" aria-label="Old and new ellipsoids with a central cut"></canvas></div>
+        <div class="graph-footer">
+          <div class="legend" id="cut-legend"></div>
+          <span class="view-help"></span>
+        </div>
+      </article>
+      <aside class="sidebar" aria-label="Construction controls and measurements">
+        <div class="card controls">
+          <div class="cut-control-row">
+            <h3>Old Ellipsoid <i>E</i><sub>old</sub></h3>
+            <button class="btn" id="unit-ball" type="button">Unit Ball</button>
+          </div>
+          <fieldset class="cut-parameters"><legend>Center <i>c</i><sub>old</sub></legend>
+            <div class="cut-fields">
+            <div><label for="old-c1">x <output id="old-c1-value" for="old-c1"></output></label><input id="old-c1" type="range" min="-1" max="1" step=".05" value="0"></div>
+            <div><label for="old-c2">y <output id="old-c2-value" for="old-c2"></output></label><input id="old-c2" type="range" min="-1" max="1" step=".05" value="0"></div>
+            <div class="only-3"><label for="old-c3">z <output id="old-c3-value" for="old-c3"></output></label><input id="old-c3" type="range" min="-1" max="1" step=".05" value="0"></div>
+            </div>
+          </fieldset>
+          <fieldset class="cut-parameters"><legend>Principal radii</legend>
+            <div class="cut-fields">
+            <div><label for="old-r1">r<sub>1</sub> <output id="old-r1-value" for="old-r1"></output></label><input id="old-r1" type="range" min=".4" max="1.6" step=".05" value="1.3"></div>
+            <div><label for="old-r2">r<sub>2</sub> <output id="old-r2-value" for="old-r2"></output></label><input id="old-r2" type="range" min=".4" max="1.6" step=".05" value="0.8"></div>
+            <div class="only-3"><label for="old-r3">r<sub>3</sub> <output id="old-r3-value" for="old-r3"></output></label><input id="old-r3" type="range" min=".4" max="1.6" step=".05" value="0.95"></div>
+            </div>
+          </fieldset>
+          <label for="old-angle">Rotation in x₁x₂ plane <output id="old-angle-value" for="old-angle"></output></label>
+          <input id="old-angle" type="range" min="-180" max="180" value="25">
+          <section class="cut-direction" aria-label="Cut direction">
+            <h4>Cut direction</h4>
+            <div class="cut-control-row">
+              <label for="cut-angle">Normal angle</label>
+              <output for="cut-angle" id="cut-angle-value"></output>
+              <button type="button" class="btn" id="flip-cut">Flip retained side</button>
+            </div>
+            <input id="cut-angle" type="range" min="-180" max="180" value="24">
+            <div class="only-3">
+              <label for="cut-elevation">Elevation <output for="cut-elevation" id="cut-elevation-value"></output></label>
+              <input id="cut-elevation" type="range" min="-85" max="85" value="22">
+            </div>
+          </section>
+        </div>
+        <div class="card">
+          <p><strong>New Ellipsoid <i>E</i><sub>k+1</sub></strong> covers the portion of the old ellipsoid in the retained halfspace.</p>
+          <div class="cut-halfspace"><math>
+            <mi>H</mi><mo>=</mo><mo>{</mo><mi>x</mi><mo>:</mo>
+            <msup><mi>g</mi><mi>T</mi></msup><mi>x</mi><mo>≥</mo>
+            <msup><mi>g</mi><mi>T</mi></msup><msub><mi>c</mi><mtext>old</mtext></msub><mo>}</mo>
+          </math></div>
+          <div class="cut-layers">
+            <label><input id="show-radii" type="checkbox"> Mapped radius guides</label>
+            <label><input id="show-shift" type="checkbox"> Center displacement</label>
+            <label><input id="show-contact" type="checkbox"> Contacts</label>
+          </div>
+        </div>
+      </aside>
+      <section class="card lesson-workbench" aria-label="Construction formulas">
+        <h3>Theorem 10.2.6</h3>
+        <div id="cut-stats" class="cut-readouts"></div>
+        <p class="note">The parallel and across radii are measured in unit-ball coordinates.</p>
+        <details>
+          <summary>Containment and volume bound</summary>
+          <p>Let <i>g</i> be the unit normal directed into the retained halfspace. The matrix <i>L</i> maps the unit ball to the centered old ellipsoid.</p>
+          <div class="formula" id="cut-setup"></div>
+          <p>An open halfspace that excludes the old center lies in the closed halfspace through that center with the same retained direction. The construction therefore covers the part of the old ellipsoid retained by the original cut.</p>
+        </details>
+      </section>
+    </div>
+  </section>
+
+  <section id="map" role="tabpanel" aria-labelledby="tab-map" hidden>
+    <div class="panel">
+      <article class="graph-card">
+        <div class="graph-bar">
+          <h3>Affine transformation</h3>
+          <div class="actions" style="margin:0">
+            <button class="primary" type="button" id="normalize">Normalize</button>
+            <button class="btn" type="button" id="reverse-map">Reverse</button>
+          </div>
+        </div>
+        <div class="graph-row">
+          <div class="graph"><span class="graph-label">Original space</span><canvas id="map-original" tabindex="0" aria-label="The original translated ellipsoid and a marked point"></canvas></div>
+          <div class="graph"><span class="graph-label" id="map-space-label">Unit-ball space</span><canvas id="map-transformed" tabindex="0" aria-label="The ellipsoid transforming into a unit ball"></canvas></div>
+        </div>
+        <div class="graph-footer">
+          <div class="legend" id="map-legend"></div>
+          <span class="view-help"></span>
+        </div>
+      </article>
+      <aside class="sidebar" aria-label="Transformation controls">
+        <div class="card controls">
+          <h3>Choose an ellipsoid</h3>
+          <label for="map-axis">Long radius <output for="map-axis" id="map-axis-value"></output></label>
+          <input id="map-axis" type="range" min="0.65" max="1.48" step="0.01" value="1.28">
+          <label for="map-angle">Rotation <output for="map-angle" id="map-angle-value"></output></label>
+          <input id="map-angle" type="range" min="-120" max="120" value="35">
+          <label for="map-offset">Center offset <output for="map-offset" id="map-offset-value"></output></label>
+          <input id="map-offset" type="range" min="-0.45" max="0.45" step="0.01" value="0.36">
+          <label for="map-progress">Transformation <output for="map-progress" id="map-progress-value"></output></label>
+          <input id="map-progress" type="range" min="0" max="100" value="100">
+          <div class="actions"><button type="button" class="btn" data-camera-reset>Reset view</button></div>
+        </div>
+      </aside>
+        <section class="card lesson-workbench map-equations">
+          <h3>Ellipsoid and its maps</h3>
+          <dl class="map-steps">
+            <div><dt>Given ellipsoid</dt>
+            <dd><p><i>c</i> is the center. The positive-definite matrix <i>A</i> encodes the principal directions and radii.</p>
+              <div class="formula"><math display="block"><mi>E</mi><mo>=</mo><mrow><mo>{</mo><mi>x</mi><mo>:</mo><msup><mrow><mo>(</mo><mi>x</mi><mo>−</mo><mi>c</mi><mo>)</mo></mrow><mrow><mi>T</mi></mrow></msup><mi>A</mi><mrow><mo>(</mo><mi>x</mi><mo>−</mo><mi>c</mi><mo>)</mo></mrow><mo>≤</mo><mn>1</mn><mo>}</mo></mrow></math></div></dd></div>
+            <div><dt>Map to the unit ball</dt>
+            <dd><p>Subtract the center, then scale each principal direction by the reciprocal of its radius.</p>
+              <div class="formula"><math display="block"><mi>y</mi><mo>=</mo><mi>M</mi><mrow><mo>(</mo><mi>x</mi><mo>−</mo><mi>c</mi><mo>)</mo></mrow></math></div>
+              <div class="formula"><math display="block"><mi>M</mi><mo>=</mo><msup><mi>A</mi><mrow><mn>1</mn><mo>/</mo><mn>2</mn></mrow></msup></math></div></dd></div>
+            <div><dt>Map back</dt>
+            <dd><p>Undo the scaling, then add the center.</p>
+              <div class="formula"><math display="block"><mi>x</mi><mo>=</mo><mi>c</mi><mo>+</mo><msup><mi>M</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>y</mi></math></div></dd></div>
+          </dl>
+        </section>
+      <section class="card lesson-workbench map-workbench" aria-label="Transformation calculations and practice">
+        <div class="map-calculations">
+          <h3>Transformation matrices</h3>
+          <div id="matrix-panel"></div>
+        </div>
+        <div class="map-exercise">
+          <h3>Test point</h3>
+          <label for="map-point">Position along the marked direction</label>
+          <input id="map-point" type="range" min="0" max="1.25" step=".05" value="1">
+          <p id="map-point-input" class="formula"></p>
+          <div id="map-practice-anchor"></div>
+          <div id="map-point-values" class="formula output"></div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+<section id="playground" role="tabpanel" aria-labelledby="tab-playground" hidden>
+<div class="panel setup-panel">
+<div class="card controls setup-controls">
+<label for="setup-case">Problem family</label><select id="setup-case">
+<option value="offset">Offset polytope</option><option value="narrow">Narrow polytope</option>
+<option value="center">Center feasible</option><option value="empty">Inconsistent constraints</option>
+<option value="custom">Custom constraints</option></select>
+<div id="preset-scale-controls"><label for="preset-scale">Original radius S</label>
+<input id="preset-scale" type="range" min=".5" max="4" step=".1" value="2"><div id="setup-parameters"></div></div>
+<div id="custom-editor" hidden>
+<label for="box-radius">Search box half-width R (0.001–1000)</label>
+<input id="box-radius" type="number" min=".001" max="1000" step="any" value="2">
+<p>The custom problem includes the bounds −R ≤ xⱼ ≤ R.</p>
+<p>For arbitrary custom constraints, a small enclosure alone does not certify infeasibility, since a nonempty feasible region may have arbitrarily small or zero volume.</p>
+<div class="table-scroll"><table><thead><tr id="input-head"></tr></thead><tbody id="input-body"></tbody></table></div>
+<div class="actions">
+<button class="btn" id="add-row">Add constraint</button>
+<select id="load-preset" aria-label="Load preset">
+<option value="" selected>Load preset</option>
+<option value="offset">Offset polytope</option><option value="narrow">Narrow polytope</option>
+<option value="center">Center feasible</option><option value="empty">Inconsistent constraints</option>
+</select>
+<button class="primary" id="apply-input">Apply constraints</button>
+</div>
+<p id="input-message" role="status"></p></div>
+</div>
+<article class="graph-card setup-graph"><div class="graph-bar"><h3>Initial search bound</h3>
+<div class="actions" style="margin:0"><button class="btn" id="coord-toggle">Show normalized coordinates</button>
+<button class="btn" id="setup-region">Hide feasible region</button></div></div>
+<div class="graph"><span class="graph-label" id="playground-label">Original coordinates</span>
+<canvas tabindex="0" id="playground-canvas" aria-label="Initial search bound and constraints"></canvas></div>
+<div class="graph-footer setup-graph-footer">
+  <div class="legend" id="setup-legend"></div>
+  <button type="button" class="primary" id="open-simulator">Open Simulator</button>
+</div></article>
+<section class="card lesson-workbench setup-guide" aria-label="How the search region is scaled">
+<h3>From constraints to the unit ball</h3>
+<dl class="map-steps">
+<dt>Define the problem</dt><dd><p id="setup-definition"></p></dd>
+<dt>Choose the enclosing ball</dt><dd><p id="setup-bound"></p></dd>
+<dt>Scale the coordinates</dt><dd>
+<div class="formula"><math><mi>x</mi><mo>=</mo><mi>S</mi><mi>u</mi></math></div>
+<p id="math-info"></p><p id="scale-example" class="formula"></p></dd>
+</dl></section>
+</div></section>
+  <section id="search" role="tabpanel" aria-labelledby="tab-search" hidden>
+    <div class="section-head">
+      <h2>Find a feasible point</h2>
+      <p>Each iteration starts in scaled problem coordinates <i>u</i>, cuts in unit-ball coordinates <i>y</i>, and maps back to <i>u</i>.</p>
+    </div>
+    <div class="panel">
+      <article class="graph-card" id="preset-search">
+        <div class="graph-bar">
+          <h3 id="search-stage-title"></h3>
+          <div class="steps" id="search-steps" role="group" aria-label="Iteration stage">
+            <button type="button" data-stage="0">1. Check</button>
+            <button type="button" data-stage="1">2. Normalize</button>
+            <button type="button" data-stage="2">3. Cut</button>
+            <button type="button" data-stage="3">4. Map back</button>
+          </div>
+        </div>
+        <div class="graph">
+          <span class="graph-label" id="search-space-label"></span>
+          <canvas id="search-canvas" tabindex="0" aria-label="The current iteration of the ellipsoid feasibility algorithm"></canvas>
+        </div>
+        <div class="graph-footer">
+          <div class="legend" id="search-legend"></div>
+          <span class="view-help"></span>
+        </div>
+        <div class="progress-card">
+          <div class="progress-head">
+            <label class="round" for="round-slider" id="round-label"></label>
+            <div class="progress-controls">
+              <button type="button" class="btn" id="restart">Restart</button>
+              <button type="button" class="btn" id="previous">Previous</button>
+              <button type="button" class="btn" id="play">Play</button>
+              <button type="button" class="primary" id="next-step">Next step</button>
+              <button type="button" class="btn" id="finish-search">Show result</button>
+            </div>
+          </div>
+          <input type="range" id="round-slider" min="0" value="0" step="1" aria-label="Iteration number">
+        </div>
+      </article>
+      <aside class="sidebar" aria-label="Feasibility inputs and trace">
+        <div class="card controls">
+          <label for="case">Constraint set</label>
+          <select id="case">
+            <option value="custom">Custom constraints</option><option value="offset" selected>Offset polytope</option>
+            <option value="narrow">Narrow polytope</option>
+            <option value="center">Center feasible</option>
+            <option value="empty">Inconsistent constraints</option>
+          </select>
+          <div id="preset-controls"><label for="search-offset">Offset <output id="search-offset-value" for="search-offset"></output></label>
+          <input id="search-offset" type="range" min=".32" max=".62" value=".50" step=".01">
+          <label for="search-rotation">Rotation <output id="search-rotation-value" for="search-rotation"></output></label>
+          <input id="search-rotation" type="range" min="-180" max="180" value="18">
+          <label for="search-width">Half-width <output id="search-width-value" for="search-width"></output></label>
+          <input id="search-width" type="range" min=".12" max=".29" value=".23" step=".01">
+          </div>
+          <div class="actions">
+            <button type="button" class="btn" id="toggle-poly" aria-pressed="true">Hide feasible region</button>
+            <button type="button" class="btn" data-camera-reset>Reset view</button>
+          </div>
+        </div><div class="card">
+          <h3>Iteration trace</h3>
+          <div class="callout" id="search-status" aria-live="polite"></div>
+          <div class="actions">
+            <button class="btn" id="stage-lesson" hidden></button>
+            <button class="btn" id="edit-problem">Set Constraints</button>
+          </div>
+        </div>
+      </aside>
+      <section class="card lesson-workbench" aria-label="Iteration calculations and practice">
+        <div class="stats" id="search-stats"></div>
+        <p id="search-volume-rule" class="note"></p>
+        <div class="lesson-study">
+          <div>
+            <details id="constraint-details">
+              <summary>Constraints at the tested center</summary>
+              <ul class="constraint-list" id="constraint-list"></ul>
+            </details>
+            <details>
+              <summary>Why the volume test works</summary>
+              <p id="bound-detail"></p>
+            </details>
+            <details>
+              <summary>How the map relates to Part 2</summary>
+              <div class="formula">
+                <math display="block"><mi>A</mi><mo>=</mo><msup><mrow><mo>(</mo><mi>L</mi><msup><mi>L</mi><mi>T</mi></msup><mo>)</mo></mrow><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>,</mo><mi>M</mi><mo>=</mo><msqrt><mi>A</mi></msqrt></math>
+              </div>
+              <p>The simulator’s map and Part 2’s symmetric map describe the same ellipsoid. Their unit-ball coordinates differ by an orthogonal change of axes.</p>
+            </details>
+          </div>
+          <div id="search-practice-anchor"></div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <details class="reading">
+    <summary>Textbook reference · Tovey §10.2</summary>
+    <div class="reading-body">
+      <figure>
+        <img alt="Figure 10.6. Two overlapping ellipses and a cut through the center of the old ellipse." src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAAFhCAAAAADv0MgbAAA84klEQVR42u29d5hc13UneM57r3JVV+6cczc6oBNyBgiAYABJgEmkLMq2bHlkT7B3dj/bO96Zne+TZ9e2ZuS1R7YkWqQ0EkmQBAGCBAGQAIjYDXTOEZ1zrq7qyvXu/lGhq7urqyu8qgYtnD+Arlevbvi9c88796SLBJ5QoERt9QC+SfQErCDoCVhB0BOwgqAnYAVBT8AKgp6AFQQ9ASsIegJWEPQErCDoCVhB0BOwgqAnYAVBT8AKgp6AFQQ9ASsIegJWEPQErCDoCVhBEBOBNi0TXV1dfUPTSyBUxKVlp2dnp/JxqyfKBWG4DgsCsAoIY+fd2t45s0Ugk/CRtSwvEZ5AGr+ttCQzZtWvvonocQGWsyEAAjDZdL9xxK5KTVWo5GIGWLtxQbc4MTprVCWklZRmx+DKrd9AtDgDCxDsxrbqe52C9Py8zBS5WEABADgsxsWpkeHeiSm9vLg0LyuZ5wXSNw2vsMFaYS3LTPMHddbck/uzZF5QEAAkZL6v8WGDjsnfvzdFLfK8VH5LwUIAdvjTv17Y+foLce5G0Y0VEABA49BXF5qXE157MV+C3nd8g4g7sB68/7H9u0/nx/A2AMth08+237i+lHjo9G7mtxgsBIBb792XfHt/utQJAln1n3MtArCLw933q00Zu5/Ki/kmynj6P4fbAiICmFreeRD/5plkISB6QED3t4CIgIgoistJ0TgG6ifNAgkPv2lYcQAWAIC5/2dfJr/5uox2IQSIiAiwDg+KiS/J5g/X9RlFYuFvIWcRADL08Y/Tf3BWiOATIQ8hAgCTULHf0nC9S5XK4IpY+0YQJ5w18/nfS/7yiCzQKdPyynxb052ROCXPdeW3CCz7lV9P/7uT8XSg9yMtjc2MnarvtaljwK3TfxOICwHf+n7b3j9K4gU+ZURxfKpK3zZgkGko5xtgq3EIiMIHizX+8mbC97fzgpsxrcxLW+poW9ZI+BT89oBl6f7v+he+QwUxYafWxaRWijpv9qSq+RR+Q9AKH6z5H9Uc/3YsBDdfBAAQ5uXqbzVSKTFB/njLKGywlpr+PuHFfTwPAkEQJdKki9vb5uI0+M0AK2xL6fjVsdPlkqA2TejZUCp3xIivXTa+XizbahwConDBMvdeiz2QGTRjuM03glKF6uOLptfLlVsNRCAU+jJ0WobHv/zs2ecSIFShg6AoiOu+qotNZtxWisd4QYbLWa3VkrPxYbUQcyzxh9W62dci4TrhmELkLLftxXjpZvYfqGgIjbOc+ihfWWjo6TYXMNTjbuQK53kSgKEeOKiknSI7lFkSAERphU1899f4TCL9WEMV9jJsGog7xDgnDSS0iRIAai+f9/n/xKfSHvOlGMbwkABbO15VzIPQra0uYypUSYX/8x9sZ+KC2QhEn8Jy3zvmOoTFAVtm/FLO7/9vxn/6hW6r4fBPIXIWEgAC1rbZtGIKiHMJhiizXONI+BZ78WP7n8QEbOjZAgqLsyy1iyk5btNomAzGTzvznPD826P2rUbED4UKFiIiMT9kUxKcnwL6ESGrPhC3P8NJeS+dIj+9PPwYoxWqgCcAyC61qFOkALAJWzm1io3fAu4fF/LxRz8hL8Y/tmFQ4QxseWguI4HLwWS++W91//y+aYsh2ZhCBIsAANH32bPj/asNroVHnP+7vDnOa+4ViOi6hkDFv/UafPwOS8jjmbkdup6FRN/rSFZtdhuBDQIb3B4wb9VfkPaa/daHcUcVTo//VoPDHVgASz3C+Bj/M0IgTjbEFUzW/cIrxAvKLPZr/yTZ+XhabMIAi9U9StAKA7yZwEr8A3pfRa9oCwKAu3Hpo3d5e0RbDQzHYNkW5vZIuR9R+b+duCYS7t06SDamUDV4ANBN21LFgcgVF++wBv3ysl5vtjqQEUlkEolUKlwx9niIl/Nf/uoeX1ay1chwBxYAEN0MlSUJBCxiN8yPT03PTRmsVrPFZidA8/hCvkCojlXHJmoVIvDCjIBk++/97L70P8TytxobDsEC/RyTtka0+DJq6WZnJkemRifmjVaBWMBjhDQS1mFdtlqMKJTFJickJmtj5QIAAIJAACjBydnffJZ8NoFxN/q4vBdDBIsA4NI8HStYc9H7ewCwmwz6rpbWrlG+QKLKTE6KlUvFfD5FbFaTUb8wNjo2PfHAKsks3p6fKJEyLp2PoPxF00/+LvGw5nFzvobBWQvTtGKTn881XL/ZYxIlHqsqyEwQI3jFNbBAkFh1/b2NDY23MGXHU4eSVpBPOG35T38jPsGDx4vCAWtRq2DWmkdXPhN9+/XqfiP/eElhmlIqFPJpIIAuHdXlVaX5srzDuqne5taah/+w5+CONHcAasqzE5/+ijm51ehwAxYSYA2WROEq65NLA0UAQshwc23zI172tvz0hNgYCsC1NNGrBQBkpDKtI6dw51BfZ8tXLYXlO3PECARAmP3WZPdFbUUYRtjHBywAcBhtGtqXTCEAlvGuuto+Yf728sJUxgucddACAFCipKTtC33NtX33Glt2FaarAICIy771s1p5fGyQwTmRpVCdrIjmGy3FxwSrZ+L8ZJ3vvvL2LV3eq793qkhFeX3lDsz1Nn85/6QlKZU70kl/ff0sLeYzFABmL7e0xKaKHqswCBIqzf77jD9fYtdcZFmWZQf+YQfKXj0/z7Ks6wrLsoRlfd7s/I8QQliHvvk/ZTLJ3324TFiWdcz+v3GJ15fW/WoLKXT3/ezNod07BOsuOwzn/seHhuf/48slMo+rZoWrVnHJCoOhU6Ax8m370ubvXZuLUdGIfAXv+mRm8mPk8AldZhktfCW1VgvF+ZZLNfqyQ3uy5cyKcCYutNwX1qmZxPkPJRIpEwvu3rz46MjhLGAyT/XWXpBUbjVEnIBl5SvWPnL7QPXVW2nHD1fFAoAnttYrcWwNofdXBABAnJtYkHu9ZWz0xDaZpOj3Ju+p41K3GiMPhb4MB+/pT2QyHus6ArCm3gsfNOR89/UqyWpI1oK0IuHRTe6/AXixO5KMnfUTKolAkmpoHIvJo/Ex2fKEDlZ/telUMoVempC567+eM5/5mz2bWk/9EgKk7koc+LxOmiSjiwbv9u9R0O4vvrFg9dRYn4mnvWYwdvHPm3f+4NuxTPiz4qWVyetrJrXJtEb3YHiXjPqmg9X1wHYq1kuDbzr3/uRLr+1PpMOdFAJQQnWqZqpjgJ+spadrZMnKxwOs0AW83YGMaw4EiKPuwtfmN18q4CI4FIGAqFCpvtRsWD5QNd/7SXKM5rHY9oTOWR218KyGcmLFGtt/dlN89gcZotBDtVbBhYAxudr5+4+kmSnLtxzxKbQTxa2l0O1ZdgcygIQAADF1/GVj2e++xsVsVpCWPJUpP/ej+e/8af1X6vzk1d9tDYXBWXX4rNK589Pf+OHDZ/7wqNCjqYc1pxW9XlYm7Kqb353V3gl7H4eMqNDBaqujXGAtfvqL7ue+XaUEz8aGG7CAliUJRhtm98DwUFxSSHkJ3FIYDgvihMVh+Oy9gcPfLY0JuaUNoAIAKvs0ff5cTG7F9XdTswRbLrPCilghAOBYvP12764/2i3zZEIHGoC0KSECZL/4Ldm/9GamX/tqKsSY1a0HCxEpihBCiKH5L5sP//HOsLWrjTpKP/sX+IuBY6J/ajJvHUouCp2znDsd492/6n3zd4sjOELVyf9Tda327MzHtdFHZw2FHsxGU3YH2G6+O/DGK9sEkeArl6JAK5/WX2woTX2YlpmydTgBQDjxWRQCi9Ufd+z6TqkM1oRAckTOJqnEZ08qGoWLd27Yt1iPD30Z0jSyQx/Upn93ZwwiIcC5IwY9TyD7uadNc9B56dEWx5uGKuABeDSre++65pVn+RHhKnCHPgAAFLx6atakb3hvid1S3gpdKR2p7V36lfKtl1citCLyQnQ2KivuHdMbRnaqIiIdA6XQQ7sFvImr9JvHYjwXuJ/GCmsJkv9kp9Q2/nb/lrJWaGARAiBgLNZXT6RGtCqD+wEg8necrWRM1++MQWTeJQFR6KrDwrIw83eyeCSiaK0EoopPzE90TVxOjhWE1V5YFBpnIbLLd7tFSYlRGjkhAPEnz4rw1o0RAO5fvAFSqALedPHdTpOhShvFuk4KxVy/2STYA7BV1ofgwPIEMy63/7cxZC2kODZKw0YEWpLUvLhAsuO2zGoaAmchELbv3S8PaGYMc9uTAo3tDoucclGgJP2TZrZStFXVa4ICy5nGRQAmr7+d8D2m3boYl8Zp8s7G/QIAULzUodGZ2ZJYIcCWoBWSgLc+vGh8a69amKi93WiNzjidRd2Sz+yBkV8NbNWuJySwBq817D2TQEuTn1ms74/qcPefyDVeejgX1T5XKCiwnAGQYPvkXuYfqWgx3/RMfP2NKAzSveII4R84IzRdqCOR2C9sTiFwlvX+Td7JKj5IhYt5u8zVQ47Ij3IFmtSDR3j1d/u3JskueLDsM+8PbT8lp4gsZpl3JKX9a1t0Ruo08IsKX0/U3b1tc2EVXcyCBgv1DZcUh8sAQKZi56q2L5zXOaI4bhL71D5ly7UJ1nMhingFz1kDP1l4cT8CgFjmmOVX5jXURbcag+KPs5abP7REtU8XBQcWIg7fbTiyOw4JAbHMMWMtP7T87gQhUXy+vMLjOSOf9JsBou7PDw4sQuyNV+iXcwUEAKQKx5g5rqyopnXeCWQ0xotISU9WkZ7zU+4RPbZgAQxX9+4+oAYAAImCjJv5OU8v3noUEdOfbyKEFO/L0Z1v1xMSbbdrkGA57jxQ/o6WIYCIYjkzbYHEE4l3mkxRW4cEAMS7j2HLrSFXEv9jCxZZuNK//aQryZAnk87YQJDykr6+P7ompvxD6dTFWjb8hoKk4MCyfNq57bTryA5CiRUTywRlryTXXY/uoJn8NwTD9xrRU0o9ShQUWNbpC9bKKk8otiRhdtEK/Jw9tgeP2CiNGRERMP6pAnxw00yiq2YFDhYhhCzea8jeGet0qQKiONm0aCKU5KnUzuvRNAQgSHKf1j661+FwDuxxAou43M3EPnLOfrhs5boomVoyAsDOMv2n81FyrbvGIj2b6Wj/1BhlsRXMMjR0Xcut8DL2CeOpWQMAxOwqaK5Ziuqw+aW7Eoc/GY+SMc1NwYDVfoV+PRORuPVmcQI1Oo8AWHbQ8ovJaI4aAU6W2Cd+MwlR1R0CAAtdB54YmhoLd6tXRASKEoTTiwAAmtKy2qaoWOScoZkIAMUVSboL3cuP63anr9H4dKrQy1HPUyrndIQQ4OecNNzojZ5WCgCgrCy3dt4djqoZMHCwHNUdKS94p3sRWpywuOAAAEg4nHG/eTk6I3bv2ov3iu3XmqNqfQhcddDdmyzZLlz1GHlp+ikjIoAg+ayxvicqA3ZXKMPk8ny6tnbisQTLfnsg++iaa0yuQK8HAADZS0l1t6M5bgBIe5YhNbei2WOgYLGWL+YLK2F1YjOTLlyYBQAAfuY+x8OeyKs9rsBxBACMO5DA67o3EkVdKxCwCCFg7q9VlcSvvoa8VNGccx2g6Hhq11eO6Mh41/OS5OySL7TccbgH9HiABQBk4euJstK18Ul0imR2DACAAFSVGS/P2aO5U6MVz8TCwGeL9qjtEAMBCxHI9Mf2ynzifQ2B0FqVYYIQIAAQsyuv5W501XjxU8n8mfuNhqg9oQA5S9fdVJW9vg4fP9E26vaEVew3/TyqajxQql2psPDuVPQ6DOguHH5gO5qy7l6kMkTT8y4Jqy6tqG+aiaIRgCCzLwuWv25fdA7m8QCLEHtvXdwO7TqsAFLluinilLi8nJPGrx5FT2YRACjKlzvGvx50n/z3GIBFAHTdQ+UZEh9fJav0g653IEk4kF3dbIBoWphit2UC70aLs8Bw5LsNbBn2dIuel63jdAKYqNR12sEp7/nJrxjreqIGFAIAVbidVvTUD0Wpy8DAqu+MPSj29YU2jl1ZefJXUh7cjNK4XZRdIorh196JUm9+wXKVjwZd63JxArNme08IAAhjRT0ueyUiL+UwVdcZLXcrAAAos/MNKdMPxpx27i0Fy6XtsV0Dyh1Cak3pewBAxMS4iRm38kAJT6T1XIuSGu9c+kzqTkMi03kvOrVq/ILlelbs/am0ijUguv9ISDEMmz0adFm59eqULVr+VkIA4neBULP4hZ6NBjdvsgwREYj1niEjy1exIgDUJtq6DZ4r0j2FXTeWoulvVW7Tzsar7veYoxGcEoCAtwx1JhVsFMGtTbY361c+lu8x/SyqajyjPTAtzZ7/zUw0OtsYLM9zWnqgK8yj1usxCABEGqfs0LOe+xWlu1rrplb9PGLk9A1Ij/FtsRmfDUYj3TwAmaW76chLJatzVT0rktFkDM66bLuEEDrnhPVaXxR1LSLaoZ6m9o88mIiCI39jsNxlxGzT1Zr0dfXDPCNTFujG9Cv4xe0qqG3RkSjpDwSAl5o5o9stv9UTBfPQ5jJraXCwNJmHvkIwCAGQ59NDc+AOwkN+8uvWus7o2Jec6ouwDGfiK5vb9GG3xwFYk+24y89xj4p8qsvba6B4JaXmVlRjiCuSZme+K2loiXxPm2vwY03igo3P30BRUvzwtOtvRAAm7rigodn568gzGCJiTsJ047609mp3bErkOt2UsyzD/bmJQt8DQESg5dvmRpdd4AAAxT+R0XPVZYiIOFIAAJp0bFHugZaByPa2GVgIhMwPG3Yq/BwNh4IKx9is64PT+1nB3hiNYsiGICt2YOpQ6qM74D7sKFIPaVPOGhoW75W4lCqfgxCUyqZGEV0Fowkhor1FfVeXonjKUFa2ri4/f+aqhY1wdNumYD0akJT7TcDkF8mGelddKd9t/ulUFN15qenLty3l6W0txgh35B8sBLZ3Lj3Jb4o+nZCy2OfwrrcgLdnfWTMVvXhPRaq8xlBRMXduweV+jVSvm3HWwhDkiyhAIIT4HgQlzKWGFwFWav/SucfhSl/Ujkcj/PiM3klNsfryiAUiGlXjByxEIGR4Ur5tk8MLoVA5OcSil7SIrSxraJ6PClIAABi7TTdgya3obpl1yqxIPabNjH9dC3EFzh3rxk8sN36hbZWIYhLfYB+2Rctiiqgpxp7Z9KPMrUFXrfQI0WbLsHVOlbZZG5kJiw2r5bnixbSaO1FI2nSRPJ3pnNZsz7rfG9ncx03Asnfw0uR+70AAaZqwWW/35j2e6pS0qSFqYAnjcwanMPYsae1zGW4iw9P+wbLNjiqT/R8VRACY9OTxsVVaKDLHM3uvRM0aT8u2LU4uxzwtb27e+EUUYbAIsTzSJSZv3khqlr512UuoEgL55Xh7yBottITbcXJWVJQ33hxR24MfsAiAqd2cuglYCABJGdaaNemswr3bBq5EzRovKpFMjNOyA/zOXozcbmeTZWhsM8drN29EkyauWVxzrXKX8eezm/+UGxLkCsfHAI5mDEY0bNI/WMuNsvjNygAjAhO/rXfUKyQdAUBUerD33mSUwsyY+ITZQYCMbdZbS/bI6Q5+wbIt9idqNj8KDjG23NK7ho3onGP4WV90doiEEqVbx02saHtaf3MEj6H2490BME7Np6sCebWot/Pbx9f8XFte0dw8i64csohiBUBl8mfmAIqLdV/oI2ft8MtZuhFHtiKQVuQ56o4RLyUUAYBJ+hZb0x6tkNws+fwIYloB//MZe8Q2Dn7BWhqBrIDAYtTlIwNrDSSqF1Oq70YrDzFTrR8FEOZsb+uOnPbgxxWGOD9Ax4o34w1CCKDkoGR4yP0JnCo0I3tB3lQXQR3Rm7TSxX4AzDhIbg9vyUaaLIzGB3SqNgHhzpj+btcYPSNljmf1fuFwH3QXWbCUsY5HAKApTq4ZiNgG0Z/73r4wlxGz2ZFDrqKruYkTnTYAV3ypy6WXW8nc67NEwY8PIIwTjFhZECbvG++Zi5RNyx9nGeeM2YGU50UESllo7dERcJ/W4GxbuL946LMl4n0QZESIEIKxsplFB6DyWX57xEI1/bnv52eorE0Lkbqf4o648TVaFQKU77C8M+sAApF0izlXuFalH7UCxBxSt7RshVI6vyDMD7hqa1HiZPW6QQpKDw/dik4IUnyibcgKwKh2GDsilVTrTymdmxek8AKQzIQAYkqmvcZCvC2qBIDKOcL/NApqPCIoVbZhKwDyD6gH27bgbTgzJ4oL8NxrQsQ5mp5Ri9u/iOisD6jevqu9aTri5ZcJAZnc1m8hBLAydbw6Qj35k1nTizFKOuAXS17ebP0yrCgJzmKZSa9SNW1sZH1iCAAgkdO9ZgCA1Gzzw+XIMLM/1WHWmiQNMGsMETPzjdcXV1UeQkSiOpX+4F4UEplRpFUOWQgCCkqT+zs94XVRAgssixAXREuqrPhbM+ucFCg9q2x6GHmwAKSaaaMDAKC4cOGaIdzWfJIfsHQ6WhvEK59JrpjsXYA1bmhknsrpu2KNgoyXaJYWLIQQkpLH+1LnDHONGlg4axAFw1mQsMvWML5GNiFQmTtFDzqjEFQjibXNmQAAJJlZbYMRqZvgh7NmjbKEYCSzulhZP+iA1ZICkdlfMnJpKfKsJU2AWafhI7VK1xiRUG8/YC1apLHByEhxSumjAR92ytIqx28mI2iqcW3fJfEw74zvTqqA++ORKHLnB6y5ZX5wJ6xKnxb0+qhLzS89Onoj8sUqBHJYcHKWLL2waTgSC98PWDMmgQwgCDEpOaDoaoM1/mBEzDkkvNhnj6zvggBfijNOsCj1UXPvRATCy/2ANWWXSYKanyAne6rVuOYXhBBl0b6ehomIIeUquMKXiWdcGoP8sLDzUQR68qOUztBKwcpgAiA6porpHlkNCgEAOukV/v0WNlJbHlewLyPTLBidMWKS7XF93a4cGS6fkR+wdAJFcKfyELI3dbx23fCQKI/lND4wQsSirp1H+4nijS7FnRdXMt+zDJwrWhuDZdHzJUE0BAAAhekzvhIGUPqKqqkmIjh5Ea02m9wv3T2qkS7ue9gYLJORJw523cgKNS3DltV6FhJA3tHcR1cskeIr1yhppWXZZX6nK2JHGld9GWGw9GaRGCAIQUMA6KK8ifs+9mVU8h5ZfbMVIrUQEREIo2SXzc4uMD3d0GAlXL8ONwZrwSaRBl1gOqfIfmXBR14is6947JI+soHxjJoyGl3YyfIlPdOcK8Ibg7XokAYnsxARY3PUN6dWuaJctbWLKuDjiUjGayHQGsZoAtfKK0yfaTFHz0SzxEqDU+ABADBtz1Sbr0gjXtmRseuRtcYzWsbsyWfNTV+8x3lyqx+Z5RCLgmjIRUn78M7QusxzRMzeL/kksmeq0kraDRaiNkN0R891CPDGYBkcghAO5FPk5zb1rt1NE0JAse1Ab/14xOzLhCAtoS0em6wwNb1n1BS1jbSB5QXorfAi5CccXehas9wIAACd/BL/XmsEw70JinAFLEwp1nUsRm1vuOzg8YJPsET584r2Nq/oBk+otepQftODSJZuo0TUCliQWAz1M1ET8AaWCeUMUvHOlK46XwxEyV5VRNQaj0JvsOTpqrppjnvw9zYMdhkSQghQkv2intVbfqecQsHRvL6rZldOIPfKKVJ8NJs9zTKaiokhjhnZz9sQeTQJJg3OlTeD+xP777uLia7qKmmfomHliD9u8UIE5DMWC7g2CQSVe9nByagJeJpPB9GQe8gARbm6W0bH+i0/MgeKJy7qV7n4OSJCCADy+TbzSsMxOyR9w9x2szFYRh6fDkoFRkRCEEBVqmgYtIIP3smvYC6OOsVKBDz6yAgdVnA9MQRhjvJRP7d+Ej9vQx4/xOPLKyrmP/d5fhi/8sjY1chVymT4rJflnacsWhzgVonf+IVnYnghgpVZfPnjpzU0AMDqM5cw59CV82PiJTqhsoT7s1yR5rN2AHeFfWAqmseHCqIDlpmhMbiVQgCQAKA0r+RGR7wa14gtAiCN13ROoxkVd/Y+tYNDweV83dI88NZZ6O3KiZ4ogWWR0sHPxhmqnL7/87u5ah9fT3QtLesAYKKzb16Wy3AqtQgA44oxdDZL5cT2dpzmEqyNV5qVDnYVepT1hB3aW702WGWnJATRVv3rDtde+tHFXxs491Iz4JXFTlCbYuqwRcdhYQt9mQhSnh5v9yHIx++sFNgfPtfPeSQStXrd0znyQU5d4RuD5QgFLJeyrnpZXte4XnXoGliRKY6lBwuc6g6ISBEWvNgZc9OW2l3vR040YD+usDCmIq7MH6w3wFrFdNzbLGjp5bzAh1eRAEIQMS1hqZFL9vUnl0JHi1EfoNp611wkxOwdgMAaI5tDTQiJTYQ6k9v4wUGTm5exC42OZQ7eYr2PTEUEkHqbXmll8OayzfDxGj0CgDRF3bpkd0EXYbDCoZKC+WvrElHSvTVRXknwJv5gKT59coxDJX5jsBg29AQlRGp38eB1wyrmRCwo1ng+SQqq5ME37J9YXDOdhHx712I0wOI5nHpQiHCVlho+XFytwRPF/mfcZn1+4ZsJnC9Dx5qXEmoySNsC4axK9cYaPN/BIoQaW4GQUJz4dZ9q9UpjSl4x1E+aAQAKXjglCnHruTHZgXJWpHbHZsmSFB3zBLkqU70xWAKH60GFsulB4OXv+/H9VJnXJQRQHYh9/+GUHaxzZU8HUFwj2F7tXsvQWZYzNntg1s5zf4wcWCKdnaUBMKTTmglg5uGffFqZjZ69GgFAkFZW9vfPk7GfTo5sd1/m6sEThw1d5kp0m22lRS1jOk04rXrTxktB5LCHtXkTZZ4aax5ffz1p51PH36zsv2rgXMuyW3Dts5eVCUe5c1tsDJbEFnKoPwIAULEv82uaXGF5LmAIARDIlMrYo/Et9zisG++s/Gy30B63sMt5IMnjDU9xtqvyB5bF4ew2JLQIyPYW9NYuuRPKXS8LF0B7S2Y+XWJdea8cmeSJ3cII3Olo4HoyycrRcc6eycZgSVlryP5jAgDIjzsCTV2uj7j6TIesCvn1PpM7HDRsFkNEANZq4wmI6zQuF/FUaXNjds8tEQMrBmxhmTcIoZ7L7v6CwKqcOteQqarD0xcmCQBwVVCEEGKxC4QrXREABOTn2aYMXJW13BgsGWUP0xaEGZXUnXHfhQMyd2jO93NbU4BYiXBdKAtdIJsZ5aoHPzIrDLBcz5G/Z9vQ5wZXYCkQ4hInBACEuSemqwfBpT9y8txZMysQuI+LdNfioHJl8+MA3Ph0/YFlC9UmS9wadFEFnp+0o3slev+b+LTqTqvdC9kwCYGYCZ/vdQERAKiUmHnODnzyB5Y17GUSV5ZT3bLoGT24shERERRlO3rrJ1fAC59YEyvwlKFwMyulUekHCCGcFHv1I7NoiwVD20evQFL4tOXSgKc6jUuJQAAClPxNZX2N5x0fPiGrdwiFa5ujZKkwbCfcPBJ/An45/AzHuKptt1t9lx0S7i8auM5lDqV9zi70UTknWTI1z5EfyY/qwOjDL67ES3nVXt3uS4QTKuZ4Yvste/giy81J9hm7yEcUbLJGP8SRi2djsJS0wRB+0U/lqYzmBz49E0jtLZ69pGcBw18jhBAA+6xdLIZ19vAkrXHAzs1rxA9YPCMH7hdx7kFdrc90NkLSKxW3u41hCxP347TPE1/x1bFqU7894kqpyMxBYhVhzmR2rD+ZDhEA6KoDM59MEg70LEQEcCwwEoE3ek6SKywdVm4i5zYGSyCzciF+sajKdHXCt9DI2qU+N8CZY88xJxT7MM9J4mIGOdoq+HFYyKwGgLBf7Cg4XDLwyfrkJwQggrxnFm4PcBQvSWyzQiG9vjFKpR5bsnOioGwMFqW0LtrCXiGIWLyD+WjEJ/9g4gnt7VaOUr8dpmmZ2JfXQBm3NGWJsMxCDVk0rgTwhE7aim11NbMAax4uIkJM0d7B+jF0lkZyWvBCfv62pXmVxMdgiSrJNmaMsIkG4gXL3JyUXnQKP+p1+MIBFd/W1NewK2FCIXXn3AZYlyxxUl9fq5Ic49yEVfgBSyPiRMIDKLcfrK/3HUoq3FcyeFPHicyyGkDlMzNLomCHIw6WSmRaCLt9QgihU78tul7n+byqe+HJ1I6bDvAYzUNyvAEAgHke1CJfsIvVgkE9J2kKfsBSiw2T3Chz8j07BqvHfbe1u2T+ktMa77TrhDIlBCBgmASVyJdxTKDUjnGzRPwtQ7FhImy/NwIAMHHPi+qqCUEfx+KkVGnvt3IxF/04qn1lwCMtS5xbdkRYwKslJq5qBfGeKe7/zMCCD4MlVu5f/HCKJWFb442zPI2vZUiIMHFpkRPV1w9YYhVwdlSA6nh64w3fldqzdmo+esRBXJBxXhPj278uTCRznJRq8wMWT0GNh19SzWn0o/bu1L0zZ4f1SiMyOaeXbjyC0HehzvXl0E3HCX0nG4ky6AVO8sP8gEVpRVMcpRkjJu7a9vDOrA9ACCQdTbrdYgZvY2oIZJ43ZAp9vR8QhYn0QqQ5C+IUunkOwEIEAF7pMdv5vjWx8U7xLy04Ol4fbv4W6hdI7gYVxvlqej7CnEWIRmOb4iyMPGXvtpv1a+tpOxMi5G9o66sdYW519Tp+Bt83YzIKZi7SyxAUCks/ZwXOMP37/MsPfH4l2lU6fFsXZHtraWaGn8z3/RVPHjMfvnoN/sHSaMzdnFmbULF7X/9dH6sNEXnPZXVec4ShBxFCpqf46RuARYvjzXoufBb+wJJrqEecgUWY2NeUD66TtZYHBEDcWaL7XBfyiicEAGYWFfG+g1QJ8LRWgyOy2x0QqaV9Ru6ykXiHd8xfW+9oQQRIqEqobTCEYwyyTxniZRulKVNqm4ELY6m/Az9ohbY/9Oe9rjlKfSKz5XOfOxvcsW/pg+lwFC3jhDVlw7mgCgzGyG53ANSZSzNcHpB0eL/+p5M+H3FGVey5vnC6WlgU5274JWp5y1y8Dv2CJU+BMe5OsUEU7T0x/JtVMt59giqVd8Z8tTe0dgkhAGO6mJSN+gU6TmiMOFiKVLZvkTOwAOj8o/EXm72UhJWFl3Aw/U6rMXQh3D8fk+ZroTkLc2iEZi5UeH/nGxJZkqCfS7BAVXZy8OZqBnKFlEqzj0/XD4bUKAIA9OtViRvfIedFGiwAkVY7ssBlci4mv55y+77B6zQCDzMoXotvfODeXAVn1kQAdtARq/C1FUcEQErMWLgwmfkFi5Llj01xmpwryn/VdKvO1zfiPaWDd0LVsx2GPn6Sn/omIsrCxYvK/6HbkjKY4cad4G5T9Hpp28c+jx/F09md11ad6xogEQL2UUNS2gaqASKgmFkOdzu1CVgAIC7ijXFbqI9OPZXw4HOzr4lVleouL9pXYiwDJzR3LCckbezsQKHIFmmwCAjzxSOjXCUoEEIIIO/QbsMHg+Z1fIMYtzOp4aGBBB0riwimJnNCwkYIE4ICiYMLFcifiQZAmKEaH+G4/ELGwZx716fZ9XhQVbv1H0w73AgE8YyIsRES/R20y5MCF55D/wnltCJ9YZArK43bM7jnrOPvO32UhycZVdoP+p3W+ODkpF3XpI4TbsCQBBBpCcNFseLNEiRLRVNcHwchKf/d+QvNvr7JP2O53BdCi8tjC/n+zyYRIBcFZf1tpAEACxXTnJahR0Q67Uze3a/XJrYRApC4P+t2Uwja40K3LV/rFww+WjmwCPjV4BExRzPb6frEmQohLTpju3mfXffyQkn2szM13RD023CujclW+/7KddwiH632SC5DZ/R6Sry+3R1Gzhla4ler+j8dc3im4+lS8XpifbUlWGu8Y6pTler/bHA+ZePgPeVfZhEQZzCdnFgZvYlJPptec868NtCIgLiyYqp6ciVlMDAyjw8VazYwKbuiJxiwc+Cn2jQDPi9tro/7E2EPHqfe9SmdXsrtvBRsY9Mj1J5NDp1nMLwcZidtClZmytJDl47CYVEi+eGnxn4+4HAXQHcTYkWV7cupIB/OYJ9gh8RP2jsBoNHBRlh1IACQlOa4twwhRwNtQJj7VOmNm6OuQmpeWZvqvVnt1/UQTDol+2hQUyjaUI91JmwjG9G3oStXSZGmqF9wBftyiJZk+7fgs5pVdhPnVCt2234zEdTETP1z2fF8/4OjkERYZiEQQjC5YGDIsDIZrijx+YPNV3tX1aZABICE8uwrnUFt5CYGeVX+qkAjAlCcrIvNS5wklrINkTjTTfFnRXfe82GSy3/BcaEnmIZax2PLIzA+H7Q5WNoCUe0U5+duIfJyX4679dHqjSchBGKrKh54EjoDofrZpHzXubl+e4wwWM6TYVPyukfMXjKYI6LEx/ebzzUvr21UmH7WWBP4rsGha8Vstd/3ASGEDT+cfzOwABGRVu9bfMRZCKA3ZZ0obf5g2FtPQEQAxQtpzdUBW4EtvYPxhTzcxKjDshh0Ve1gwQIAAPlhSXf/5reFQLvOqn92f24N/xBh7gHdA493cSPmcl833VnKK/TPgojoIFR0wJJWaNo6IgIWv+Lfwc9vr9cTXgxCjTdcs2elb3qXnTDRAYtRVhp7ZiNxOgClOfDG/KW7ay9jQSW5MWoFAgCb6d3G4ebMjHVp5N5ECCHERnghFD8OASzk7Y3p7+YYJycJUr5T0PZpP7smDClmb27XVT24FOMNRuWsvjXXPFeWTrlQ2bgjG4RagjxIsICqSh6rjUhNUSLceVp2+5LOS7smBAgp28W+P2FzapMbczQhhIzd55cneS74ugsREa1EEB3OAiorU1djiQhaAGdP6n7atryqBhKAtqzgVvPChvN3IgUAYB9+kJyncoKywW0EgBCLI4RDhEICC5iKlP6uCB1gLz390shf9Xpv3AgAFJ52nA/EGj/RrT8ZGwDLmIgwSssQsDRv+gvOKyG72k5/+rnWX7eufAZERE3ZzvrmeeeFjRQoAgAdDeLjSvT8bqNOHMsOYaSD2dzjx7R8/rW5VU+fELCbzWYOyiOLS17L+fpKn9cRUADAT3vFWt0OfnYNiABgae3LKpb4O+/GWanNsoRSCJ8CAYsQaV52a68B0T0hAgCw1H3r7oIbuhBLvwIAqva+4bh6bc0RkspnslpqDJs1PdZp3a3dXBgRo4FRRAksAMjeZ7w7SVYDM/v1X//dgNeIQhsAIaD4/SODH9bZCHplSQvSjxpr/TrhCADU9iceC0DZJEaLSBk9sJLKJNdG1lzLrNSqQjjUz8cYhN8/1PGjmdWaPPVCVseVzUD4eiS9LJAZGO1iLgo5ByazUJB8ZLxjarUMpSzTFQpXkacQpSdxCea0lw82/XDAAV6aJZVThV+PWN23+SJrV0dclSSAntklm4iLEuEBchbGPYu1XeC0mLtq+RtnlrYL5hdcZ2yEApdHAAp3nC747JNHK1nShIB4f27vZb/u6eWrY/mVgWz52GmzhAvOCuxUPgLyPWlt1VkUAyxLAJCiQD47zlfNTZvit3Gg7mn26//uokKa6K1abt/ZdG6flL/hb+wzl7AoN5BnxI6aJFzIrADAIgAA/KQDH91USQAIUkBYQvH2jY2pF0zdPdQPeaFqMF6/S3lh5L3z0hfdJT8QALTlBV81abUbKgX6rof7t8kDseo5xsyyKIHluvH0w0ZT1hfLOeVxYOrvmE78p5k+q7UqzXybm/gtzX+cvfJL7XHvS9uev/JRxsZhV8OXrMcLA2qbnQRlTEB3cgEWAqGLikeFR68yh77HB3bp1o/TxONjxVnmVsu3heHXD0cAOuYPbbd+rC5wnV1NAFBdsruuJW+DiA8w9d7O2R4XSOvENspT8AO5cxOi//PmM3F6EAW64SGmMfn5E0qVOg56SgobBw9Oj2H+DnmIVePX9qIUz9ROZShWJCDN4Ne85DWBtZ566D1f1LxyTBtI3Qz7zD/HHNjOAViBvQ0JIYRUlcx9YshKBNawzMoyShd1yTtGH4h2xTpL3YW/7xHuebngwscdnqOgAZTHc1oeGsCtULgLwhICALbGh9rntJt2SwgB6+xCrJZAGDuNoMACAICM8tQpR1YyODqHDTxN0ZA+v/LAwgLMmlnXVMJFS37w+3H/68KAwxkrQBCF6U8Za31l9BCA2dqB8u1SgAB42jxuT1opoB/GOIMxXJScBF5OIhj/ucGYdDanw5hJiccHOm4scxahqz70Q9E773plDjBnslsv+773TkvCywHKIUOXLV7FxfgCA8splWRaEAhJ97/0KNWSTCZ+RzmTum1hsEQeygnKPogQiDnyx0mX/vuSJysFM3bzbvdZXdWSvfYJDv2V8aLdzOZRzYgIhk42Se2OAYQweCvAiSIAgGEWrFf7pxvi1AKKJieYZEr5mjk+hY9cSHhCEIBRP2+5dEnxWiLj1LdQdLC99tJbXlEf6CyLbr7VmnxQRQX0HmZ1Hco4CaxqIWJgeU5nmewG+51B6D6ipACxBAD4u913cEEIBDJOs+felp1Io5zHpEFxVeOFY2JnkUh3V0gcsx8uHt4doAixTA+XqJmVBxr6Uw3wbQgAwI73MIlWdZm6VEFYT0FvZ9ccVM90Bbrkv3Rm8WdfTrnP3lOVl9TVzruA8ljTDJ1XtFUZENgWfnFEX6LkJII4CAFvHhtVfy9pylycKwHLLOfHXrop9zt/OPGTjz1O/eJT9nPr/OGD7+ueKw/08Uz0MEVcbHYCWoboilQeGSZ5pxcvV+9KEE60dP2edGVdcFAf2V00GAHjvuf4/NfWH/CRAAIoig40N+V4nBIIBGCh6auSXUkBdkpGOqWFMQgAMNI9KdkdF9ll6DwoAIZGhYUJJ/IWCJ9uuyMAzkTVqp4AgJf02jNw7qeTznciL/UV9k4beN6GBABavjS9mi0MsE3z4Gh+vAAAEei5y1/OuVRTt4LKmme6vugMzHUVxDJ8NBpTISjfoxkY7bzTW8oDpxjAkC1/61Byt4NFZ45afn5hwI6EEKI4VND+UAewEos/e6+l+KR20zZdQmpq0LZLRgMQAnKRp6wEYS2dEywAmIbvXfhFS2BxmYGCxVp1XaPSfIypKGn84pd3odC1heOeuwgAlL3+7PxPL4/YAQAESU/b6jqcb2Rnkc3aGngxI1DGgq4BxT6Bs1mBEHYp3QfP6D9vsQOAdbqj4XaAR/MEaPwj1um2xqn4pUm+evu5/2rLOuxJSA7n6NYNCYv+SPT//Vj3fQ0gAcHZWy1f7PIoSKz5o6Y93woMKwIA9T2puwUEAAgujS9sl7vjo5drxPsFAMp95V0TAZovA1RKyfT5Ac1R2ZfVtH2mvE1adSACCK0i7VvMB79e+NM4HgAm7Ruv7vFU5TGdb8x/XhHYI7ITnG0hJUK7g2IAYGpCI2rstG+v5AGASCQWrEDKGVgEAJX7y+1A0RSA/dhfT2hTSViqsD9CIECAl3CGuXTJ8laBBFBwqL3m/Pf5TuO8efBXpj37N2EFlx1nrrXDMF7vGH8XLAYLP/bk+LB8RKVq6ixantXbF+eHGngQrxQGXhE50O2OrBLcj8DQ/d7Io/SVd3lkiMp+gf/hx+xL5SqAwsrGS6dEAgBAmPy89vj+AM9GJGAZ+mKhqhiBnWkb3LVzfEAhSV6yGchkw5BDP9ZC8WDvtoCFX2BgrYkhF73W3PpJiYaDSLoNZujCP+uM4n98uGzeowZF+fbP7msSAQCWm9+PeW57QH50AMWu9Osfq459jw/WvgvNCmpyKkNLFmSVfOvSnMNkMy7QYLQHUf06UIuBc1dFAACY7NPTdy6/LOHEQOprju7dccILmf/H+RHjGRpKTl78oDgRAUjr5/2/uyPQ0x0Zmp605+YpASRVltvbqRm66JJAdmQ3lBSDffHPjrzBBCdLQgrEOX7U+JNeLssfbUCikr99efRvfjTNxhQe6WiaAoDpq9cL30oJuAH7yAVDZjIQ1sEKkreNLBUeICPqUud3FnvQB8cFaM9yq4vOP9RHDvf8yyAbKXHlIgK0pOQPXqF++XcPTSmvUDdbCOu4fF363UzhpssG0Rm5NHS7GzPjwXKxyxSzPb3XVJCcPbZgcR7ETRiKOBc9A3RgMiUAh8W6kQAlYzrbExJlzk/cEqLXnoDixcfxBhvnmdjkugHVNqb5F+MH3lJRgfZquvVeX/yrpdbu36SnCBSpFy27Cy1fUkpdAp8CQox5KTSAY6Gv6+s41WJsJMBCAECRhL6zqEnjRwCs1T0BHZct660fEydCoy1F+NP7xW+4pHsg/XZ//BnJ3i/t/Kz3YKY4ia2P3611dIIyKYkBQH5migABHBOtgwY5LG6LBFhOK0NMZttdyI3nOqPHR08gKc4bu/uAOdbaZ4b/pnnzeVcAM272YyT2dy5MUrHYcO6TIwdiASCvMoWWZxdk5dEIgJSIj4hIQJp/qiROG4gHMoRlCAAI/Mz2FuNOYYTFltNcqi1VDtwcMMw01Bj/5JQ8MLAA0P7Fr1sc/OfyZluXvlMiA6BEYgpAppQxK20DoEChkqvU6kDUguDAWhGslNIx1EuX8DhJIPKPFvIUKcn6hrEFnePNFzNpCDDEydT3t60mUP7ZjhR68PfTBYhIIwDQK9kDTjs/xTA0wwSkQgXlmfGYkgmg5KmJix/mVykiCRO4XleCLKUy9voC4e9P4buP097kIaGl/5f18TEjSQUZ6qmaJOHyoiGT8YIIwMsGEOjzDsGNhU7tNPPk9MV3RGWS4BsIoUv1cc3INAP9yURJQyBbX9vgF/8rreLRXL6URuUOOT3W5khhvGy7q6YTKAUF1oqXHgnADnv3+aSYbRx5DTfq0EmsbWoxRj77f5185ZCat/nWgbBTF39i/cFCp6xCALwsjdTRcOeg9/BDG05IepaL5NnVDfwcRQTB8pC+6S8mX/vzfXMtt1r4iXxqU7BG//E3zJ8+d/u27HfS+TyZmt9yYeZ78hUFfFV5hEiCteL74snVbT32Qtc5qBEQ9B7JZKj927YXXy1NKonTdzY0G0Qy2snc6HUrrvxEX/f3VzRvnmHONed+P4YCsNe93VpwmvGIKO+K9MEMO9hF5PaAAyDQymdGL36qfiUmUgYIACAIBCz171cffqFILNbEZ9U03ByoL92WJeO5MSIu/5N72uahmi8eZD67p7e307L8UIAO40TN7bQSvtfwQ6TQ9CxXv7Q0bqmlPVUrxsho8i59yt7+/tXU/1ClQABlzjatdbyldXrJ5KB4q5ejM3DXMt78+fmmkt95WnCzm02Id0xPjg90jMkPHo3nYDxhmDsJADb+6p2M/3ufjOLgALaNenFM/T+faf/3E+4YbtZ0+9LtUVv5wT35Sh7DUE5ECSCAw2FdHr/6aZfq5B9m8ReHaB7tMAEAMnxUqDgI/QsXLGvrO+9W/uBZQeTAss//l8upb73qSVQixGwYuXet3iiJqywvTNe4j2FFgOn+pru3DKp9Z/ZJGWQ9Z7EgIFAUB8MLHSzX1s3Q+ZN7ua+/KIzEQiQAaOt9+5Oss88lej0NQixzk31dHT2LkpgYVZIqRiyg7eblxemhhUWjdtfOohSV1wA9qm34AwwHLGfnpoa3G5PeeEbCuZQnAADW1vPnEr51MsNbQSKAAIbJwYHBien5JWQYHo9y2Gw2O0+TkFpYkCmHVcCshCuFO6LQVUp0VXMS7jFj9c9EO7Xca6dILG0ffib71jOpzk/gZaGXZmfbl0dGRoandQaLg9B8oUyVlpmVpnQzgJdmwRXPhyGzXGxOAO6/+0ninx/kHi3W+ujHXyr/zVnFSvSJMz7L++xpYjIumx2MSCwRuibj0bi8GJETCl11gJWBxaVRV5uF6VzkEq0iY9dffpX9g1cla7Te1eIHGXGMSq2KEfPcV1drE8AdZ4UBlisrCRFoeYqirWU+QY2rREUQY/TmFc/PJr/664aD3zmqQC+w0AssV4UvRIqiKcqVJeWx3niMXtwZKMPiLNfAEPnKZGqofUqmWuWxDHKQayVM92fvtR577UCc2y6/0qcn5mYtDqs+cxHdwyFYAG7JxWjT6KG6BYlMRK3wVEhgOcvlIWvtuHhx6PAf7FYH31DEKGyw3KTIix28MSyKFdLoZcsJfJruReT8oWPp0T9esDz3F/mSIJuJKIUd3eH5PWvu/cfL/Ge/V+z9sgp0lq6feKyYEzd+1Ff27Zfkrqjcfy1ggSeehjWPXLowUvDaibgVY2YwsySe8diqL1ybfuF0pZZ2d7DVMDmJs2UIgDxNvNrW1TGDMq8Q/WCQct5vGfjkw3rxq2crNOjS4x4TrLgJsiLuQBtcbPr8hr7iyM5MEeVKhggcLOfytUx33L5iLTj2rFPHDaqRbwRY3vOd//ydDuXhl7PVQipIniAA4NAP3fn0YezpszvQxVQR97VtJVhgH/j447aYN85slwYPln3+ow8ahYe/V6qi/pWD5SbLTMfNS8uxO47vWZ0v5j+9gADou7++PEoVP703QULD47P4VigigaH64Zb79fr4/KqSdLm3T8HVpVNmE4/PgQAgWCfb6loGdOU7KvM5MAB/g8AiQNqqH3ZMpBUX5yVrJczK9dVgeYZgmp8camvoJ5nl+0s2zwb41wYWABm9/0XjjCh3b2mGSiziUR5W8mIqAgCs3WpaHm6vrR+XFh44VvEYLr5ogAXE3nr9ap2RLtq9qyxFQm8AlmWqq/Ze3QIv8fgzZbEU9dsHlhMwJEbd9GBLXa+BL43PzEhLU8dIBbQbMda+vLQ4PjDcNz5vJGmlZYUJSgkDj6NYjwJYzp2efXlqbGhoeHTawpMpxcIYRYyATyOwNvPy0oLJpF8wUcqk5PTU5AQ17/EGKtJgATi3L/OjwwOjMzq9cdlB82iKQgIOu90OIolUqk5IT09JFNDcpC1+Y8Hy1qsIGKeHB8eHhyfmDWYrC4xQotAmp6akpKVIIxmFwzFFEKx/fcRB9c7fHnoCVhD0BKwg6AlYQdATsIKg/x8fl8CrHNpyQAAAAABJRU5ErkJggg==">
+        <figcaption>Craig A. Tovey, Figure 10.6</figcaption>
+      </figure>
+      <div>
+        <p><strong>Figure 10.6</strong> shows the old ellipsoid, a central cut, and the new enclosure. <strong>Theorem 10.2.6 and Eq. (10.16)</strong> give the half-ball construction and the affine map. <strong>Lemma 10.2.4</strong> gives a positive volume lower bound for the book’s relaxed system.</p>
+        <p>This lab uses a restricted family of polytopes with a guaranteed inradius when feasible. The outer bound is the unit ball, and the center is tested against the displayed inequalities.</p>
+        <p><a href="https://doi.org/10.1201/9781315117218">Linear Optimization and Duality: A Modern Exposition</a></p>
+      </div>
+    </div>
+  </details>
+</main></div>
+<script>
+"use strict";
+const HELP = {
+  "tab-cut": {
+    "labels": [
+      "Ellipsoid Construction"
+    ],
+    "text": "First learn how to enclose half of a unit ball with a smaller-volume ellipsoid: the geometric building block of the algorithm."
+  },
+  "tab-map": {
+    "labels": [
+      "Affine Transformation"
+    ],
+    "text": "Next transform an arbitrary ellipsoid into a unit ball, where the same half-ball construction can be reused."
+  },
+  "tab-search": {
+    "labels": [
+      "Algorithm Simulator"
+    ],
+    "text": "Repeatedly apply the construction: check the center, normalize, cut and map back to search for a feasible point."
+  },
+  "unit": {
+    "labels": [
+      "1. Unit ball"
+    ],
+    "text": "Start with a radius-one ball centered at the origin: a standard coordinate system for the construction."
+  },
+  "half": {
+    "labels": [
+      "2. Keep half",
+      "Retained half",
+      "Surviving half"
+    ],
+    "text": "A hyperplane through the center divides the ball into equal halves. Retain the half that may contain feasible points."
+  },
+  "enclose": {
+    "labels": [
+      "3. Enclose",
+      "New enclosure"
+    ],
+    "text": "Construct the minimum-volume ellipsoid containing the entire retained half. Its volume is smaller than the original ball’s."
+  },
+  "direction": {
+    "labels": [
+      "Cut direction"
+    ],
+    "text": "The cut normal is perpendicular to the cutting hyperplane and points into the retained half. The arrow d is a unit vector in this direction."
+  },
+  "angle": {
+    "labels": [
+      "Angle"
+    ],
+    "text": "Change the horizontal orientation of the cut normal. The volume reduction depends on dimension, not on this angle."
+  },
+  "elevation": {
+    "labels": [
+      "Elevation"
+    ],
+    "text": "Change the vertical tilt of the cut normal in three dimensions."
+  },
+  "flip": {
+    "labels": [
+      "Flip retained side"
+    ],
+    "text": "Reverse the cut normal to retain the opposite half of the ball."
+  },
+  "ratio-area": {
+    "labels": [
+      "Area ratio"
+    ],
+    "text": "The new ellipse area divided by the original disk area, displayed as a percentage. Below 100% means the enclosure area decreases."
+  },
+  "ratio-volume": {
+    "labels": [
+      "Volume ratio"
+    ],
+    "text": "The new ellipsoid volume divided by the original ball volume, displayed as a percentage. This reduction factor depends only on dimension."
+  },
+  "shift": {
+    "labels": [
+      "Center shift"
+    ],
+    "text": "The new center moves 1/(n + 1) units toward the retained half. After mapping back, it becomes the next candidate point."
+  },
+  "parallel": {
+    "labels": [
+      "Parallel radius"
+    ],
+    "text": "The new radius along the cut normal is n/(n + 1). It contracts as the new ellipsoid encloses only the retained half."
+  },
+  "across": {
+    "labels": [
+      "Across radius"
+    ],
+    "text": "The new ellipsoid must cover the entire flat face created by the cut. It expands perpendicular to the cut normal while contracting along it. The total volume still decreases."
+  },
+  "normalize": {
+    "labels": [
+      "Normalize"
+    ],
+    "text": "Translate the ellipsoid’s center to the origin and rescale its principal directions to radius one. This changes coordinates while preserving the underlying problem."
+  },
+  "reverse": {
+    "labels": [
+      "Reverse"
+    ],
+    "text": "Apply the inverse transformation to map the unit ball and its corresponding points back to the original ellipsoid."
+  },
+  "radius": {
+    "labels": [
+      "Long radius"
+    ],
+    "text": "Adjust the radius along the first principal direction. In 3D this direction is not necessarily the longest at every slider setting."
+  },
+  "rotation": {
+    "labels": [
+      "Rotation"
+    ],
+    "text": "Change the orientation of the ellipsoid’s principal directions."
+  },
+  "offset": {
+    "labels": [
+      "Center offset"
+    ],
+    "text": "Move the original ellipsoid away from the origin to illustrate the translation component of the affine transformation."
+  },
+  "progress": {
+    "labels": [
+      "Transformation"
+    ],
+    "text": "Interpolate between the original ellipsoid and the normalized unit ball. At 100%, normalization is complete."
+  },
+  "explore": {
+    "labels": [
+      "Explore custom transformation"
+    ],
+    "text": "Examine the initial scaling and affine coordinate reduction used for your own constraint system."
+  },
+  "original": {
+    "labels": [
+      "Original space"
+    ],
+    "text": "The coordinate system in which the original problem is defined."
+  },
+  "unit-space": {
+    "labels": [
+      "Unit-ball space"
+    ],
+    "text": "Temporary coordinates in which the current ellipsoid becomes a unit ball, allowing the standard half-ball construction."
+  },
+  "intermediate": {
+    "labels": [
+      "Intermediate"
+    ],
+    "text": "An intermediate visualization between the original and fully normalized coordinate systems."
+  },
+  "mapped": {
+    "labels": [
+      "Mapped ellipsoid"
+    ],
+    "text": "The same geometric enclosure represented under a different coordinate transformation."
+  },
+  "corresponding": {
+    "labels": [
+      "Corresponding cut"
+    ],
+    "text": "The same cutting hyperplane expressed in transformed coordinates. Corresponding points stay on corresponding sides of the cut."
+  },
+  "point": {
+    "labels": [
+      "Same surface point"
+    ],
+    "text": "The markers P represent the same point in different coordinates. Their coordinates change while their correspondence is preserved."
+  },
+  "target": {
+    "labels": [
+      "Target unit ball"
+    ],
+    "text": "The ellipsoid becomes this radius-one ball after full normalization."
+  },
+  "symbol-x": {
+    "labels": [],
+    "text": "Coordinates of a point in the original space."
+  },
+  "symbol-y": {
+    "labels": [],
+    "text": "Coordinates of the same point in normalized space."
+  },
+  "symbol-c": {
+    "labels": [],
+    "text": "The original ellipsoid center. Subtracting it moves the center to the origin."
+  },
+  "symbol-L": {
+    "labels": [],
+    "text": "An invertible linear map taking the unit ball to the centered ellipsoid."
+  },
+  "symbol-inverse": {
+    "labels": [],
+    "text": "The inverse of L, taking the centered ellipsoid to the unit ball."
+  },
+  "symbol-M": {
+    "labels": [],
+    "text": "The inverse of L: the transformation matrix in Tovey’s notation."
+  },
+  "symbol-A": {
+    "labels": [],
+    "text": "Tovey’s quadratic-form matrix for the centered ellipsoid: A = MᵀM. This is distinct from the constraint matrix A in the Playground."
+  },
+  "coefficient": {
+    "labels": [],
+    "text": "The coefficient of the corresponding variable in this linear constraint."
+  },
+  "relation": {
+    "labels": [
+      "Relation"
+    ],
+    "text": "Choose whether the expression must be less than, greater than, or equal to the right-hand side."
+  },
+  "rhs": {
+    "labels": [
+      "RHS"
+    ],
+    "text": "Right-hand side: the constant determining the position of the constraint boundary."
+  },
+  "apply": {
+    "labels": [
+      "Apply constraints"
+    ],
+    "text": "Apply the edited constraints and recompute geometry, search bounds and simulation. Editing alone leaves the active problem unchanged."
+  },
+  "offset-preset": {
+    "labels": [
+      "Offset polytope"
+    ],
+    "text": "A feasible region displaced from the origin, requiring the initial center to move."
+  },
+  "narrow-preset": {
+    "labels": [
+      "Narrow polytope"
+    ],
+    "text": "A relatively thin feasible region illustrating the difficulty of searching inside a small region."
+  },
+  "center-preset": {
+    "labels": [
+      "Center feasible"
+    ],
+    "text": "The initial center already satisfies all constraints, so the algorithm can terminate immediately."
+  },
+  "empty-preset": {
+    "labels": [
+      "Inconsistent constraints"
+    ],
+    "text": "Mutually incompatible inequalities: no point satisfies the entire system."
+  },
+  "finite": {
+    "labels": [
+      "Finite search region"
+    ],
+    "text": "A bounded search region guaranteed to retain at least one feasible point whenever the original problem is feasible."
+  },
+  "box": {
+    "labels": [
+      "Auxiliary box",
+      "auxiliary box"
+    ],
+    "text": "An artificial box makes the search finite. It may remove feasible points but preserves the existence of a solution."
+  },
+  "ball": {
+    "labels": [
+      "Enclosing ball",
+      "enclosing ball"
+    ],
+    "text": "A ball containing the auxiliary box, providing a valid initial enclosure for the algorithm."
+  },
+  "bounded": {
+    "labels": [
+      "Bounded feasible region"
+    ],
+    "text": "The original feasible region cannot extend infinitely far in any direction."
+  },
+  "unbounded": {
+    "labels": [
+      "Unbounded"
+    ],
+    "text": "The original feasible region extends infinitely far in at least one direction. A feasible point can still be found."
+  },
+  "recession": {
+    "labels": [
+      "recession directions",
+      "Recession directions"
+    ],
+    "text": "Directions along which a feasible point can move indefinitely without violating any constraint."
+  },
+  "scaled": {
+    "labels": [
+      "Show normalized coordinates"
+    ],
+    "text": "Uniformly scale initial coordinates using y = x/S, so the initial enclosing ball has radius one. Feasibility is preserved; this is distinct from normalizing each current ellipsoid."
+  },
+  "unscaled": {
+    "labels": [
+      "Show original coordinates"
+    ],
+    "text": "Display the problem in its original coordinate values instead of the uniformly scaled coordinates."
+  },
+  "extend": {
+    "labels": [
+      "Extend unbounded region to view"
+    ],
+    "text": "Extend the displayed feasible region toward viewport edges. Only the display changes; algorithm search bounds stay the same."
+  },
+  "safe": {
+    "labels": [
+      "Apply safe radius"
+    ],
+    "text": "Choose an initial ball at least as large as the automatic safe radius. Smaller values are rejected; applying a radius rebuilds the simulation."
+  },
+  "check": {
+    "labels": [
+      "1. Check"
+    ],
+    "text": "Test every constraint at the current ellipsoid center. If all are satisfied, a feasible point has been found."
+  },
+  "iteration-normalize": {
+    "labels": [
+      "2. Normalize"
+    ],
+    "text": "Transform the current ellipsoid into a unit ball so the standard half-ball construction can be applied."
+  },
+  "cut": {
+    "labels": [
+      "3. Cut"
+    ],
+    "text": "Use a violated constraint to form a central cut, discard the half excluding all feasible points, and enclose the surviving half."
+  },
+  "back": {
+    "labels": [
+      "4. Map back"
+    ],
+    "text": "Map the new enclosure back into original coordinates. Its center becomes the next candidate to test."
+  },
+  "current": {
+    "labels": [
+      "Current enclosure"
+    ],
+    "text": "The current search ellipsoid contains every feasible point of the bounded search region in exact arithmetic."
+  },
+  "feasible-region": {
+    "labels": [
+      "Feasible region"
+    ],
+    "text": "Points satisfying the constraints, clipped to the finite display region for custom problems. Drawing this geometry is not required by ellipsoid iterations."
+  },
+  "violated-boundary": {
+    "labels": [
+      "Violated constraint boundary",
+      "Violated constraint plane"
+    ],
+    "text": "The boundary of a constraint that the tested center violates. Its normal supplies a separating direction."
+  },
+  "central": {
+    "labels": [
+      "Central cut"
+    ],
+    "text": "Move the violated constraint boundary parallel to itself until it passes through the current center. This simpler cut still preserves every feasible point in the search enclosure."
+  },
+  "tested": {
+    "labels": [
+      "Tested center"
+    ],
+    "text": "The candidate currently checked against all constraints."
+  },
+  "next-center": {
+    "labels": [
+      "Next center",
+      "New center"
+    ],
+    "text": "The updated ellipsoid center, tested in the next iteration after mapping back."
+  },
+  "hide": {
+    "labels": [
+      "Hide feasible region",
+      "Show feasible region"
+    ],
+    "text": "Toggle the known feasible geometry to follow the search using center tests and constraint violations alone."
+  },
+  "iteration": {
+    "labels": [
+      "Iteration trace",
+      "Iteration"
+    ],
+    "text": "One complete cycle checks the center, normalizes, cuts and maps back. The initial center is labeled Iteration 1."
+  },
+  "relative-area": {
+    "labels": [
+      "Area relative to start"
+    ],
+    "text": "Current ellipse area as a percentage of the initial search area."
+  },
+  "relative-volume": {
+    "labels": [
+      "Volume relative to start"
+    ],
+    "text": "Current ellipsoid volume as a percentage of the initial search volume."
+  },
+  "relative-measure": {
+    "labels": [
+      "Measure relative to start"
+    ],
+    "text": "Current enclosure measure as a percentage of its initial value: length in 1D, area in 2D and volume in 3D."
+  },
+  "minimum": {
+    "labels": [
+      "Minimum if feasible"
+    ],
+    "text": "For built-in presets, a feasible system contains a ball of radius 0.10. This percentage is its area or volume relative to the initial unit ball. A smaller enclosure proves infeasibility for this family only."
+  },
+  "next-area": {
+    "labels": [
+      "Next area"
+    ],
+    "text": "Predicted area after the current enclosure update, expressed as a percentage of the initial search area."
+  },
+  "next-volume": {
+    "labels": [
+      "Next volume"
+    ],
+    "text": "Predicted volume after the current enclosure update, expressed as a percentage of the initial search volume."
+  },
+  "residual": {
+    "labels": [
+      "Maximum normalized residual"
+    ],
+    "text": "The largest signed constraint residual after scaling each row by max(1, norm(a)), including auxiliary bounds. Nonpositive values satisfy all rows; values up to 1e−9 pass the numerical tolerance. Advanced alternative traces report reduced-coordinate row residuals."
+  },
+  "satisfied": {
+    "labels": [
+      "✓"
+    ],
+    "text": "The current center satisfies the displayed inequality under the numerical center test."
+  },
+  "violated": {
+    "labels": [
+      "×"
+    ],
+    "text": "The tested center violates this constraint under the simulator’s numerical test."
+  },
+  "selected": {
+    "labels": [],
+    "text": "This violated constraint supplies the current separating direction and central cut."
+  },
+  "choice": {
+    "labels": [
+      "Violated constraint"
+    ],
+    "text": "Choose which violated constraint supplies this cut. Different choices can produce different search trajectories."
+  },
+  "found": {
+    "labels": [
+      "Feasible point found"
+    ],
+    "text": "The current candidate satisfies every constraint under the simulator’s feasibility test. No further search is needed."
+  },
+  "infeasible-preset": {
+    "labels": [],
+    "text": "For built-in presets, the enclosure has fallen below the guaranteed minimum measure for any feasible instance, proving this system infeasible."
+  },
+  "stopped": {
+    "labels": [
+      "Search stopped"
+    ],
+    "text": "A numerical or iteration limit stopped the search. This alone does not prove infeasibility."
+  },
+  "canonical": {
+    "labels": [
+      "Canonical row",
+      "canonical row"
+    ],
+    "text": "A constraint written in standard less-than-or-equal form. An equality produces two opposite inequalities."
+  },
+  "tab-playground": {
+    "labels": [
+      "Set Constraints"
+    ],
+    "text": "Set an initial search bound and scale it to the unit ball."
+  }
+};
+const HELP_LABELS = new Map(Object.entries(HELP).flatMap(([id,h]) => h.labels.map(label => [label,id])));
+function helpAttrs(id){return id && HELP[id] ? ` data-help="${id}" tabindex="0"` : "";}
+const $ = id => document.getElementById(id);
+const all = selector => Array.from(document.querySelectorAll(selector));
+const TAU = 2 * Math.PI;
+const radians = value => value * Math.PI / 180;
+const zeros = n => Array(n).fill(0);
+const identity = n => Array.from({length:n}, (_, i) => zeros(n).map((_, j) => +(i === j)));
+const add = (a, b) => a.map((v, i) => v + b[i]);
+const sub = (a, b) => a.map((v, i) => v - b[i]);
+const times = (a, k) => a.map(v => v * k);
+const dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);
+const norm = v => Math.hypot(...v);
+const unit = v => times(v, 1 / norm(v));
+const transpose = A => A[0].map((_, i) => A.map(row => row[i]));
+const mul = (A, v) => A.map(row => dot(row, v));
+const multiply = (A, B) => transpose(transpose(B).map(column => mul(A, column)));
+const cross = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]];
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+const fmt = (value, digits = 3) => (Math.abs(value) < 0.5 * 10**(-digits) ? 0 : value).toFixed(digits);
+const vector = p => '(' + p.map(value => fmt(value)).join(', ') + ')';
+const percentage = value => (100 * value).toFixed(2) + '%';
+
+function solve(A, b) {
+  if (b.length === 2) {
+    const [[a,c],[d,e]] = A;
+    return times([e*b[0]-c*b[1],a*b[1]-d*b[0]],1/(a*e-c*d));
+  }
+  const cofactor = [cross(A[1],A[2]),cross(A[2],A[0]),cross(A[0],A[1])];
+  return times(cofactor.map((v,i) => times(v,b[i])).reduce(add),1/dot(A[0],cofactor[0]));
+}
+
+function basisAcross(d) {
+  if (d.length === 2) return [[-d[1], d[0]]];
+  const axis = Math.abs(d[2]) < 0.85 ? [0, 0, 1] : [0, 1, 0];
+  const first = unit(cross(axis, d));
+  return [first, cross(d, first)];
+}
+
+// The unit-ball enclosure uses d pointing into the surviving half.
+function construction(d) {
+  const n = d.length;
+  const parallel = n / (n + 1);
+  const across = n / Math.sqrt(n*n - 1);
+  const L = identity(n).map((row, i) => row.map((v, j) => across*v + (parallel-across)*d[i]*d[j]));
+  const ratio = parallel * (n*n/(n*n-1))**((n-1)/2);
+  return {c:times(d, 1/(n+1)), L, parallel, across, ratio};
+}
+
+function makeProblem(n, caseName, offset, angle, halfWidth) {
+  const heading = radians(angle);
+  const u = [Math.cos(heading), Math.sin(heading)];
+  const v = [-u[1], u[0]];
+  if (n === 3) {u.push(0); v.push(0);}
+  const axes = n === 2 ? [u,v] : [u,v,[0,0,1]];
+  const p = caseName === 'center' ? zeros(n) : add(times(u, offset), n === 2 ? times(v,.05) : add(times(v,.05),[0,0,.05]));
+  const widths = [halfWidth,.225,.19].slice(0,n);
+  const rows = [];
+  function append(a, b) {
+    const length = norm(a);
+    rows.push({a:times(a,1/length), b:b/length, id:rows.length+1});
+  }
+  axes.forEach((axis, i) => {
+    append(times(axis,-1), widths[i]-dot(axis,p));
+    append(axis, widths[i]+dot(axis,p));
+  });
+  const bevel = axes.reduce((a, axis, i) => add(a, times(axis, 1/widths[i])), zeros(n));
+  append(bevel, dot(bevel,p)+1.2);
+  if (caseName === 'empty') append(u, dot(u,p)-halfWidth-.11);
+  // The box contains B(p,.10), and .10 * ||bevel|| is less than 1.2.
+  // The extra constraint in the inconsistent preset makes the family empty.
+  return {rows, n, inradius:.10};
+}
+
+function ellipsoidTrace(problem) {
+  const {rows,n,inradius} = problem;
+  const trace = [];
+  let c = zeros(n);
+  let L = identity(n);
+  let ratio = 1;
+  const limit = inradius**n;
+  for (let k = 0; k < 500; k++) {
+    const excess = rows.map(({a,b}) => dot(a,c)-b);
+    const record = {c,L,ratio,excess};
+    trace.push(record);
+    const index = excess.indexOf(Math.max(...excess));
+    if (excess[index] <= 0) {record.result = 'feasible'; return trace;}
+    if (inradius && ratio < limit * (1 - 1e-10)) {record.result = 'empty'; return trace;}
+    if (k === 499 || !Number.isFinite(excess[index])) {record.result = 'undecided'; return trace;}
+    const {a,b} = rows[index];
+    const transformed = mul(transpose(L), a);
+    const length = norm(transformed);
+    if (!(length > 0) || !Number.isFinite(length)) {record.result = 'undecided'; return trace;}
+    const d = times(transformed,-1/length);
+    const enclosure = construction(d);
+    const mappedL = multiply(L,enclosure.L);
+    const nextC = add(c,mul(L,enclosure.c));
+    record.separation = {index, a,b,d, boundary:(dot(a,c)-b)/norm(transformed), enclosure, nextC, mappedL};
+    if (![...nextC,...mappedL.flat()].every(Number.isFinite) || !solve(mappedL,zeros(n)).every(Number.isFinite)) {
+      record.separation = null;
+      record.result = 'undecided';
+      return trace;
+    }
+    c = nextC;
+    // Compose the two ball-to-ellipsoid maps and multiply their volume factors.
+    L = mappedL;
+    ratio *= enclosure.ratio;
+  }
+  trace.at(-1).result = 'undecided';
+  return trace;
+}
+
+// Vertex enumeration is used by the drawing only. The search reads only inequalities.
+function polytopeGeometry({rows,n}) {
+  const points = [];
+  function accept(p) {
+    if (rows.every(({a,b}) => dot(a,p) <= b + 1e-8) && !points.some(q => norm(sub(q,p)) < 1e-7)) points.push(p);
+  }
+  for (let i = 0; i < rows.length; i++) {
+    const A = rows[i];
+    for (let j = i+1; j < rows.length; j++) {
+      const B = rows[j];
+      if (n === 2) {
+        const det = A.a[0]*B.a[1] - A.a[1]*B.a[0];
+        if (Math.abs(det) > 1e-10) accept([(A.b*B.a[1]-B.b*A.a[1])/det, (A.a[0]*B.b-B.a[0]*A.b)/det]);
+        continue;
+      }
+      for (let k = j+1; k < rows.length; k++) {
+        const C = rows[k];
+        const det = dot(A.a,cross(B.a,C.a));
+        if (Math.abs(det) < 1e-10) continue;
+        const numerator = add(add(times(cross(B.a,C.a),A.b),times(cross(C.a,A.a),B.b)),times(cross(A.a,B.a),C.b));
+        accept(times(numerator,1/det));
+      }
+    }
+  }
+  function ordered(vertices, directions) {
+    if (vertices.length < 3) return [];
+    const c = times(vertices.reduce(add),1/vertices.length);
+    const theta = p => Math.atan2(dot(sub(p,c),directions[1]),dot(sub(p,c),directions[0]));
+    return [...vertices].sort((a,b) => theta(a)-theta(b));
+  }
+  if (n === 2) return points.length < 3 ? [] : [ordered(points,identity(2))];
+  return rows.map(({a,b}) => ordered(points.filter(p => Math.abs(dot(a,p)-b) < 1e-7),basisAcross(a)))
+    .filter(face => face.length > 0);
+}
+
+const palette = {
+  box:'#9e4b0d',
+  old:'#5272a0', keep:'#008575', next:'#6244cd', bad:'#b43b42', poly:'#2d7d45',
+  ink:'#243551', axis:'#8e9fba', grid:'#e3eaf5', blue:'#233e80'
+};
+const views = {
+  cut:{yaw:.68,pitch:.50,zoom:1},
+  map:{yaw:.68,pitch:.50,zoom:1},
+  search:{yaw:.68,pitch:.50,zoom:1}
+};
+
+function painter(canvas, n, camera, extent, focus, gridLevel = 1, axisSymbol = 'x') {
+  const labels = ['₁','₂','₃'].map(index => axisSymbol + index);
+  const bounds = canvas.getBoundingClientRect();
+  const {width,height} = bounds;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const pixelW = Math.round(width*dpr), pixelH = Math.round(height*dpr);
+  if (canvas.width !== pixelW || canvas.height !== pixelH) {canvas.width = pixelW; canvas.height = pixelH;}
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,width,height);
+  const mid = [width*.5,height*.52];
+  const size = Math.min(width*.46,height*.44) * camera.zoom / extent;
+  const c = Math.cos(camera.yaw), s = Math.sin(camera.yaw);
+  const p = Math.cos(camera.pitch), q = Math.sin(camera.pitch);
+  const right = [c,s,0], up = [-s*q,c*q,p], depth = cross(right,up);
+  function project(point) {
+    const v = sub(point,focus);
+    return n === 2
+      ? [mid[0]+size*v[0],mid[1]-size*v[1],0]
+      : [mid[0]+size*dot(v,right),mid[1]-size*dot(v,up),dot(v,depth)];
+  }
+  function path(points, {stroke,fill,width:lineWidth=1,dash=[],close=false} = {}) {
+    if (!points.length) return;
+    ctx.beginPath();
+    points.forEach((point,i) => i ? ctx.lineTo(point[0],point[1]) : ctx.moveTo(point[0],point[1]));
+    if (close) ctx.closePath();
+    if (fill) {ctx.fillStyle = fill; ctx.fill();}
+    if (stroke) {ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);}
+  }
+  const line = (points, style) => path(points.map(project),style);
+  function label(point, text, color, dx = 8, dy = -9) {
+    const [x,y] = project(point);
+    const left = x + dx;
+    const baseline = y + dy;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#f8faff';
+    ctx.fillStyle = color;
+    const paintText = (content, font, px, py) => {
+      ctx.font = font;
+      ctx.lineWidth = 4;
+      ctx.strokeText(content,px,py);
+      ctx.fillText(content,px,py);
+    };
+    if (typeof text === 'string') {
+      paintText(text,'600 13px system-ui,sans-serif',left,baseline);
+    } else {
+      paintText(text.symbol,'italic 600 16px "STIX Two Math", "Cambria Math", Georgia, serif',left,baseline);
+      const subscriptLeft = left + ctx.measureText(text.symbol).width + 1;
+      paintText(text.subscript,'600 11px "STIX Two Math", "Cambria Math", Georgia, serif',subscriptLeft,baseline+3);
+    }
+  }
+  function point(p, color, text = '', r = 5, dx = 8, dy = -9) {
+    const [x,y] = project(p);
+    ctx.beginPath();
+    ctx.arc(x,y,r,0,TAU);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    if (text) label(p,text,color,dx,dy);
+  }
+  function arrow(start, end, color, text) {
+    line([start,end],{stroke:color,width:1.7});
+    const a = project(start), b = project(end);
+    const heading = Math.atan2(b[1]-a[1],b[0]-a[0]);
+    const rear = [b[0]-9*Math.cos(heading),b[1]-9*Math.sin(heading)];
+    const side = [-3.7*Math.sin(heading),3.7*Math.cos(heading)];
+    path([b,add(rear,side),sub(rear,side)],{fill:color,close:true});
+    if (text) label(end,text,color,8,-5);
+  }
+  const gridSpacing = gridLevel / 4;
+  const range = extent*1.65;
+  const gridIndex = j => Math.round(focus[j]/gridSpacing);
+  const z0 = n === 3 ? focus[2] : 0;
+  for (let i = -7; i <= 7; i++) {
+    const x = (gridIndex(0)+i)*gridSpacing, y = (gridIndex(1)+i)*gridSpacing;
+    const horizontal = [[focus[0]-range,y],[focus[0]+range,y]];
+    const vertical = [[x,focus[1]-range],[x,focus[1]+range]];
+    if (n === 3) [...horizontal,...vertical].forEach(v => v.push(z0));
+    line(horizontal,{stroke:palette.grid});
+    line(vertical,{stroke:palette.grid});
+  }
+  if (n === 2) {
+    if (Math.abs(focus[1]) < range) {
+      line([[focus[0]-range,0],[focus[0]+range,0]],{stroke:palette.axis});
+      label([focus[0]+Math.min(range,(width*.5-27)/size),0],labels[0],palette.axis);
+    }
+    if (Math.abs(focus[0]) < range) {
+      line([[0,focus[1]-range],[0,focus[1]+range]],{stroke:palette.axis});
+      label([0,focus[1]+Math.min(range,(height*.5-25)/size)],labels[1],palette.axis);
+    }
+  } else {
+    const origin = zeros(3);
+    if (norm(focus) < extent*.85) {
+      identity(3).forEach((axis,i) => {
+        const end = times(axis,extent*.97);
+        line([times(axis,-extent*.80),end],{stroke:palette.axis});
+        label(end,labels[i],palette.axis,4,10);
+      });
+    }
+  }
+  return {n,line,point,label,arrow,project,path,depth,focus,extent};
+}
+
+const ring = (count, sample) => Array.from({length:count+1},(_,i) => sample(TAU*i/count));
+const at = (c, L, p) => add(c,mul(L,p));
+function contour(plot,c,L,style) {
+  if (plot.n === 2) {
+    plot.line(ring(100,t => at(c,L,[Math.cos(t),Math.sin(t)])),style);
+    return;
+  }
+  const visibleAxes = basisAcross(unit(solve(L,plot.depth)));
+  const section = (a,b) => ring(64,t => at(c,L,add(times(a,Math.cos(t)),times(b,Math.sin(t)))));
+  plot.line(section(...visibleAxes),style);
+  const wire = {...style, fill:undefined, width:.9, dash:[], stroke:style.stroke+'64'};
+  const axes = identity(3);
+  for (let i = 0; i < 3; i++) plot.line(section(axes[(i+1)%3],axes[(i+2)%3]),wire);
+}
+
+function halfBall(plot,c,L,d) {
+  const axes = basisAcross(d);
+  if (plot.n === 2) {
+    const arc = Array.from({length:61},(_,i) => {
+      const t = -Math.PI/2 + Math.PI*i/60;
+      return at(c,L,add(times(d,Math.cos(t)),times(axes[0],Math.sin(t))));
+    });
+    plot.line(arc,{fill:'#16a89932',stroke:palette.keep,width:2.2,close:true});
+    return;
+  }
+  const near = solve(L,plot.depth);
+  const centerAngle = Math.PI/2;
+  const samples = Array.from({length:11},(_,i) => {
+    const angle = centerAngle*i/10;
+    return ring(36,t => add(times(d,Math.cos(angle)),
+      add(times(axes[0],Math.sin(angle)*Math.cos(t)),times(axes[1],Math.sin(angle)*Math.sin(t)))));
+  });
+  for (let i = 0; i < samples.length-1; i++) {
+    for (let j = 0; j < 36; j++) {
+      const face = [samples[i][j],samples[i+1][j],samples[i+1][j+1],samples[i][j+1]];
+      if (dot(near,times(face.reduce(add),.25)) > 0) {
+        plot.line(face.map(v => at(c,L,v)),{fill:'#5fcbb570',stroke:'#5fcbb570',width:.5,close:true});
+      }
+    }
+  }
+  for (let i = 0; i < samples.length; i += 2) {
+    plot.line(samples[i].map(v => at(c,L,v)),{stroke:'#00857565',width:.9});
+  }
+  for (let j = 0; j < 36; j += 6) plot.line(samples.map(row => at(c,L,row[j])),{stroke:'#00857565',width:.9});
+  disk(plot,c,L,d,0,{fill:'#5fcbb550',stroke:palette.keep,width:1.7,close:true});
+}
+
+function disk(plot,c,L,d,offset,style) {
+  if (Math.abs(offset) > 1) return;
+  const axes = basisAcross(d);
+  const origin = times(d,offset);
+  const radius = Math.sqrt(Math.max(0,1-offset*offset));
+  if (plot.n === 2) {
+    plot.line([at(c,L,add(origin,times(axes[0],-radius))),at(c,L,add(origin,times(axes[0],radius)))],style);
+    return;
+  }
+  const edge = ring(64,t => {
+    const turn = add(times(axes[0],radius*Math.cos(t)),times(axes[1],radius*Math.sin(t)));
+    return at(c,L,add(origin,turn));
+  });
+  plot.line(edge,style);
+}
+
+function plane(plot,anchor,normal,reach,style) {
+  const axes = basisAcross(normal);
+  if (plot.n === 2) {
+    plot.line([add(anchor,times(axes[0],-reach)),add(anchor,times(axes[0],reach))],style);
+    return;
+  }
+  const patch = [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b]) => add(anchor,add(times(axes[0],a*reach),times(axes[1],b*reach))));
+  plot.line(patch,{...style,close:true});
+}
+
+function drawPolytope(plot,faces) {
+  const ordered = faces.map(face => ({face,depth:face.reduce((s,p) => s+plot.project(p)[2],0)/face.length}));
+  ordered.sort((a,b) => a.depth-b.depth);
+  ordered.forEach(({face}) => plot.line(face,{fill:plot.n === 2 ? '#48a9645a' : '#48a96436',stroke:palette.poly,width:1.65,close:true}));
+}
+const state = {n:2, lesson:'cut', flipped:false, round:0, stage:0, showPoly:true};
+const oldStyle = {stroke:palette.old,width:2,dash:[6,5]};
+const newStyle = {stroke:palette.next,width:2.5};
+const centralStyle = {stroke:palette.keep,width:2,fill:'#1aa69716'};
+const actualStyle = {stroke:palette.bad,width:1.8,dash:[5,4],fill:'#c55b6620'};
+const key = (kind,shape,text,id=HELP_LABELS.get(text)) => '<span class="key"'+helpAttrs(id)+'><span aria-hidden="true" class="key-marker '+shape+'" style="color:'+palette[kind]+'"></span><span>'+text+'</span></span>';
+const stat = (label,value,id=HELP_LABELS.get(label)) => '<div'+helpAttrs(id)+'><span>'+label+'</span><strong>'+value+'</strong></div>';
+const value = id => +$(id).value;
+const cutCenterInputs = ['old-c1','old-c2','old-c3'];
+const cutRadiusInputs = ['old-r1','old-r2','old-r3'];
+const cutInputs = [...cutCenterInputs,...cutRadiusInputs,'old-angle'];
+
+function drawConstruction() {
+  const {n,flipped} = state;
+  const angle = radians(value('cut-angle'));
+  const elevation = n === 3 ? radians(value('cut-elevation')) : 0;
+  const g = times([Math.cos(elevation)*Math.cos(angle),Math.cos(elevation)*Math.sin(angle),Math.sin(elevation)].slice(0,n),flipped ? -1 : 1);
+  const c = cutCenterInputs.slice(0,n).map(value);
+  const radii = cutRadiusInputs.slice(0,n).map(value);
+  const heading = radians(value('old-angle'));
+  const cos = Math.cos(heading), sin = Math.sin(heading);
+  const axes = n === 2 ? [[cos,sin],[-sin,cos]] : [[cos,sin,0],[-sin,cos,0],[0,0,1]];
+  const L = positiveScale(axes,radii);
+  const d = unit(mul(transpose(L),g));
+  const next = construction(d);
+  const newCenter = at(c,L,next.c);
+  const newFactor = multiply(L,next.L);
+  const plot = painter($('cut-canvas'),n,views.cut,1.27*Math.max(...radii)+norm(c),zeros(n));
+  halfBall(plot,c,L,d);
+  contour(plot,c,L,oldStyle);
+  contour(plot,newCenter,newFactor,newStyle);
+  plot.arrow(c,add(c,times(g,.58*Math.min(...radii))),palette.keep,'g');
+  plot.point(c,palette.ink,{symbol:'c',subscript:'old'},5,-13,19);
+  plot.point(newCenter,palette.next,{symbol:'c',subscript:'new'},5,9,19);
+  const across = basisAcross(d);
+  if ($('show-radii').checked) for (const [axis,r] of [[d,next.parallel],...across.map(u => [u,next.across])]) {
+    const v = mul(L,times(axis,r));
+    plot.line([sub(newCenter,v),add(newCenter,v)],{stroke:palette.next,width:1,dash:[3,3]});
+  }
+  if ($('show-shift').checked) plot.arrow(c,newCenter,palette.next,'Δc');
+  if ($('show-contact').checked) {
+    plot.point(at(c,L,d),'#9e4b0d','tip');
+    if (n === 2) for (const sign of [-1,1]) plot.point(at(c,L,times(across[0],sign)),'#9e4b0d');
+    else disk(plot,c,L,d,0,{stroke:'#9e4b0d',width:3,close:true});
+  }
+  for (const id of cutInputs) $(id+'-value').textContent = id === 'old-angle' ? value(id)+'°' : fmt(value(id),2);
+  $('cut-angle-value').textContent = value('cut-angle')+'°';
+  $('cut-elevation-value').textContent = value('cut-elevation')+'°';
+  drawConstructionReadouts(n,newCenter,sub(newCenter,c),next);
+  $('cut-legend').innerHTML = key('old','dash','Old Ellipsoid <math><msub><mi>E</mi><mtext>old</mtext></msub></math>')
+    + key('ink','dot','Old center <math><msub><mi>c</mi><mtext>old</mtext></msub></math>')
+    + key('keep','fill','Retained halfspace <math><mi>H</mi></math>')
+    + key('next','','New Ellipsoid <math><msub><mi>E</mi><mtext>new</mtext></msub></math>')
+    + key('next','dot','New center <math><msub><mi>c</mi><mtext>new</mtext></msub></math>');
+}
+
+function drawConstructionReadouts(n,center,shift,next) {
+  const oldCenter = '<msub><mi>c</mi><mtext>old</mtext></msub>';
+  const newCenter = '<msub><mi>c</mi><mtext>new</mtext></msub>';
+  const oldE = '<msub><mi>E</mi><mtext>old</mtext></msub>';
+  const newE = '<msub><mi>E</mi><mtext>new</mtext></msub>';
+  const denom = '<mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow>';
+  const parallel = '<mfrac><mi>n</mi>'+denom+'</mfrac>';
+  const across = '<mfrac><mi>n</mi><msqrt><msup><mi>n</mi><mn>2</mn></msup><mo>−</mo><mn>1</mn></msqrt></mfrac>';
+  const displacement = '<mfrac><mrow><mi>L</mi><mi>d</mi></mrow>'+denom+'</mfrac>';
+  const vol = ellipsoid => '<mrow><mi mathvariant="normal">Vol</mi><mo>(</mo>'+ellipsoid+'<mo>)</mo></mrow>';
+  const ratio = '<mfrac>'+vol(newE)+vol(oldE)+'</mfrac><mo>=</mo>'+parallel
+    + '<msup><mrow><mo>(</mo>'+across+'<mo>)</mo></mrow><mrow><mi>n</mi><mo>−</mo><mn>1</mn></mrow></msup>';
+  const tuple = v => '<mrow><mo>(</mo>'+v.map(x => '<mn>'+fmt(x)+'</mn>').join('<mo>,</mo>')+'<mo>)</mo></mrow>';
+  const readout = (label,formula,result) => '<div><strong>'+label+'</strong><div class="formula"><math>'
+    +formula+'<mo>≈</mo>'+result+'</math></div></div>';
+  $('cut-stats').innerHTML =
+    readout('New center',newCenter+'<mo>=</mo>'+oldCenter+'<mo>+</mo>'+displacement,tuple(center))
+    + readout(n === 2 ? 'Area ratio' : 'Volume ratio',ratio,'<mn>'+fmt(next.ratio,4)+'</mn>')
+    + readout('Center shift','<mi>Δc</mi><mo>=</mo>'+newCenter+'<mo>−</mo>'+oldCenter+'<mo>=</mo>'+displacement,tuple(shift))
+    + readout('Parallel radius','<msub><mi>r</mi><mo>∥</mo></msub><mo>=</mo>'+parallel,'<mn>'+fmt(next.parallel)+'</mn>')
+    + readout('Across radius','<msub><mi>r</mi><mo>⊥</mo></msub><mo>=</mo>'+across,'<mn>'+fmt(next.across)+'</mn>');
+  $('cut-setup').innerHTML = [
+    oldE+'<mo>=</mo><mo>{</mo>'+oldCenter+'<mo>+</mo><mi>L</mi><mi>y</mi><mo>:</mo><mo>‖</mo><mi>y</mi><mo>‖</mo><mo>≤</mo><mn>1</mn><mo>}</mo>',
+    '<mi>H</mi><mo>=</mo><mo>{</mo><mi>x</mi><mo>:</mo><msup><mi>g</mi><mi>T</mi></msup><mo>(</mo><mi>x</mi><mo>−</mo>'+oldCenter+'<mo>)</mo><mo>≥</mo><mn>0</mn><mo>}</mo>',
+    '<mi>d</mi><mo>=</mo><mfrac><mrow><msup><mi>L</mi><mi>T</mi></msup><mi>g</mi></mrow><mrow><mo>‖</mo><msup><mi>L</mi><mi>T</mi></msup><mi>g</mi><mo>‖</mo></mrow></mfrac>',
+    oldE+'<mo>∩</mo><mi>H</mi><mo>⊆</mo>'+newE+'<mo>=</mo><msub><mi>E</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub>',
+    '<mfrac>'+vol(newE)+vol(oldE)+'</mfrac><mo>&lt;</mo><msup><mi>e</mi><mrow><mo>−</mo><mfrac><mn>1</mn><mrow><mn>2</mn><mo>(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo>)</mo></mrow></mfrac></mrow></msup>'
+  ].map(formula => '<math display="block">'+formula+'</math>').join('');
+}
+
+function rotatedAxes(n, heading) {
+  const s = Math.sin(heading), c = Math.cos(heading);
+  if (n === 2) return [[c,s],[-s,c]];
+  const tilt = .32, q = Math.sin(tilt), h = Math.cos(tilt);
+  return [[c*h,s*h,q],[-s,c,0],[-c*q,-s*q,h]];
+}
+
+function positiveScale(axes, radii) {
+  return identity(radii.length).map((row,i) => row.map((_,j) =>
+    axes.reduce((sum,u,k) => sum + radii[k]*u[i]*u[j],0)));
+}
+
+function drawMap() {
+  const {n} = state;
+  const s = value('map-progress') / 100;
+  const offset = value('map-offset');
+  const center = [offset,-.45*offset,.35*offset].slice(0,n);
+  const heading = radians(value('map-angle'));
+  const axes = rotatedAxes(n,heading);
+  const radii = [value('map-axis'),.58,.79].slice(0,n);
+  const L = positiveScale(axes,radii);
+  const nextCenter = times(center, 1-s);
+  const nextL = positiveScale(axes,radii.map(r => r**(1-s)));
+  const marker = times(unit([.75,.65,.45].slice(0,n)),value('map-point'));
+  const d = unit([.70,-.43,.55].slice(0,n));
+  const extent = Math.max(1.22, Math.max(...radii)*Math.max(1,norm(marker)) + norm(center) + .09);
+  const origin = zeros(n);
+
+  function snapshot(canvas,c,transform,reference,axisSymbol) {
+    const plot = painter(canvas,n,views.map,extent,origin,1,axisSymbol);
+    if (reference) contour(plot,origin,identity(n),{stroke:palette.axis,width:1.4,dash:[3,5]});
+    disk(plot,c,transform,d,0,{...centralStyle,close:n === 3});
+    contour(plot,c,transform,newStyle);
+    axes.forEach((axis,i) => {
+      plot.line([at(c,transform,times(axis,-.92)),at(c,transform,times(axis,.92))],
+        {stroke:i === 0 ? '#6244cd9f' : '#6244cd63',width:1.1,dash:[4,3]});
+    });
+    plot.point(c,palette.ink,canvas.id === 'map-original' ? 'c' : s === 1 ? '0' : 'center',5,-15,20);
+    plot.point(at(c,transform,marker),palette.bad,'P',6,8,-10);
+  }
+  snapshot($('map-original'),center,L,false);
+  snapshot($('map-transformed'),nextCenter,nextL,s < 1,s === 1 ? 'y' : s === 0 ? 'x' : 'z');
+  $('map-space-label').textContent = s === 1 ? 'Unit-ball space · y' : s === 0 ? 'Original space · x' : 'Intermediate animation frame';
+  $('map-axis-value').textContent = fmt(value('map-axis'),2);
+  $('map-angle-value').textContent = value('map-angle')+'°';
+  $('map-offset-value').textContent = fmt(offset,2);
+  $('map-progress-value').textContent = value('map-progress')+'%';
+  const M = positiveScale(axes,radii.map(r => 1/r));
+  const A = positiveScale(axes,radii.map(r => 1/r**2));
+  const x = at(center,L,marker);
+  const centered = sub(x,center);
+  const y = mul(M,centered);
+  const q = dot(centered,mul(A,centered));
+  const inside = q <= 1+1e-12;
+  $('map-point-input').textContent = 'c = '+vector(center)+' · x = '+vector(x);
+  $('map-point-values').innerHTML = '<strong>Full transform</strong><div>y = '+vector(y)+'</div>'
+    +'<div>c + M⁻¹y = '+vector(at(center,L,y))+'</div>'
+    +'<div>(x − c)ᵀA(x − c) = '+fmt(q,4)+'</div>'
+    +'<div>‖y‖² = '+fmt(dot(y,y),4)+'</div>'
+    +'<strong>'+(inside ? 'Inside or on boundary' : 'Outside')+'</strong>';
+  $('matrix-panel').innerHTML = '<div class="matrix-grid">'+[['A',A],['M',M],['M⁻¹',L]].map(([name,matrix]) =>
+    '<table class="matrix"><caption>'+name+'</caption><tbody>'+matrix.map(row =>
+      '<tr>'+row.map(entry => '<td>'+fmt(entry,3)+'</td>').join('')+'</tr>').join('')+'</tbody></table>').join('')
+    + '</div><p class="eigen-guide" id="eigen-guide">Each row follows one principal direction. M scales by the reciprocal of its radius, and M⁻¹ scales by the radius. A has the squared eigenvalues of M.</p>'
+    + '<div class="table-scroll"><table class="eigen-table" aria-describedby="eigen-guide"><caption>Principal directions and eigenvalues</caption>'
+    + '<thead><tr><th scope="col">Direction</th><th scope="col">A</th><th scope="col">M</th><th scope="col">M⁻¹</th></tr></thead><tbody>'
+    + axes.map((axis,i) => '<tr><th scope="row">'+vector(axis)+'</th>'
+      + [1/radii[i]**2,1/radii[i],radii[i]].map(entry => '<td>'+fmt(entry,3)+'</td>').join('')+'</tr>').join('')
+    + '</tbody></table></div>';
+  updatePractice('map',[
+    ['For x = '+vector(x)+', enter the coordinates of y (within 0.005 per coordinate).',y,'Subtract c, then multiply by M.'],
+    ['Is x inside or on the ellipsoid? Enter yes or no.',inside ? 'yes' : 'no','Compare the squared norm of y with 1.']
+  ],JSON.stringify([x,y]));
+  $('map-legend').innerHTML = key('next','','Mapped ellipsoid') + key('keep','fill','Corresponding cut')
+    + key('bad','dot','Same test point') + (s < 1 ? key('old','dash','Target unit ball') : '');
+}
+
+const searchStages = [
+  ['Check the current center','Test all displayed inequalities at the current center.'],
+  ['Transform to the unit ball','Use y = L⁻¹(u − c). Here c is the current center and L maps the unit ball into the centered ellipsoid.'],
+  ['Cut and enclose','The dashed boundary is the violated inequality. The central cut is parallel to it and passes through the origin. Its retained side still contains every feasible point because the center violates the original inequality.'],
+  ['Map the new ellipsoid back','Apply u = c + Ly to return the purple ellipsoid to the scaled problem coordinates. Its center is the next point to test.']
+];
+
+function updateProblem() {
+  pauseSearch();
+  const mode = $('case').value;
+  const active = mode === 'custom';
+  $('preset-controls').hidden = active;
+  state.problem = active ? setup.applied[state.n] ?? {n:state.n,rows:[],pending:true}
+    : makeProblem(state.n,mode,value('search-offset'),value('search-rotation'),value('search-width'));
+  state.trace = state.problem.pending ? [{c:zeros(state.n),L:identity(state.n),ratio:1,excess:[],result:'pending'}]
+    : ellipsoidTrace(state.problem);
+  state.round = 0;
+  state.stage = 0;
+}
+
+function equation({a,b}, coordinates = ['x₁','x₂','x₃']) {
+  return a.flatMap((term,i) => {
+    if (Math.abs(term) < .0005) return [];
+    const name = coordinates[i];
+    const coefficient = Math.abs(Math.abs(term)-1) < .0005 ? '' : fmt(Math.abs(term),3);
+    const sign = term < 0 ? '− ' : '+ ';
+    return [sign+coefficient+name];
+  }).join(' ').replace(/^\+ /,'')+' ≤ '+fmt(b,3);
+}
+
+function problemFaces(problem) {
+  if (problem.pending) return [];
+  return problem.faces ??= polytopeGeometry(problem);
+}
+
+function drawSearch() {
+  const {n,stage,trace,round,showPoly,problem} = state;
+  const faces = showPoly ? problemFaces(problem) : [];
+  const record = trace[round];
+  const {c,L,ratio,excess,separation,result} = record;
+  const ball = stage === 1 || stage === 2;
+  const center = ball ? zeros(n) : c;
+  const transform = ball ? identity(n) : L;
+  const radiusLimit = problem.inradius**n;
+  const next = separation?.enclosure;
+  const normal = separation?.d;
+  const radius = Math.max(...L.map(norm));
+  const focus = ball || radius > .45 ? zeros(n) : c;
+  const extent = ball ? 1.28 : radius > .45 ? Math.max(1.27,1.2*radius) : Math.max(.19,1.55*radius);
+  const plot = painter($('search-canvas'),n,views.search,extent,focus,ball ? 1 : extent < .63 ? .4 : 1,ball ? 'y' : 'u');
+
+  if (separation && stage >= 2) halfBall(plot,center,transform,normal);
+  if (showPoly) {
+    const visible = ball ? faces.map(face => face.map(p => solve(L,sub(p,c)))) : faces;
+    drawPolytope(plot,visible);
+  }
+  if (!problem.pending) contour(plot,center,transform,oldStyle);
+  if (separation) {
+    if (stage >= 1) disk(plot,center,transform,normal,0,{...centralStyle,close:n === 3});
+    const {a,b,boundary} = separation;
+    if (ball && boundary <= 1) disk(plot,center,transform,normal,boundary,{...actualStyle,close:n === 3});
+    if (ball && boundary > 1 && boundary <= 1.5) plane(plot,times(normal,boundary),normal,.67,actualStyle);
+    if (!ball) {
+      if (boundary <= 1 && n === 3) disk(plot,c,L,normal,boundary,{...actualStyle,close:true});
+      else plane(plot,sub(c,times(a,dot(a,c)-b)),a,extent*.92,actualStyle);
+    }
+    if (stage === 2) {
+      contour(plot,next.c,next.L,newStyle);
+      plot.point(next.c,palette.next,'new center');
+    }
+    if (stage === 3) {
+      contour(plot,separation.nextC,separation.mappedL,newStyle);
+      plot.point(separation.nextC,palette.next,'next center',5,8,-13);
+    }
+  }
+  const oldColor = result === 'feasible' ? palette.poly : separation ? palette.bad : palette.ink;
+  if (!problem.pending) plot.point(center,oldColor,result === 'feasible' ? 'feasible center' : ball ? '0' : 'center',5,stage === 2 ? -15 : 8,17);
+
+  const stageTitle = result === 'feasible' ? 'Feasible point found'
+    : result === 'empty' ? 'Infeasible'
+    : result === 'undecided' ? 'Undecided' : result === 'pending' ? 'Set up constraints' : searchStages[stage][0];
+  $('search-stage-title').textContent = stageTitle;
+  $('search-space-label').textContent = ball ? 'Current unit-ball coordinates · y' : 'Scaled problem coordinates · u';
+  const tested = 'Center in u coordinates: c = '+vector(c);
+  const red = separation ? 'Constraint in u coordinates · C'+problem.rows[separation.index].id+' · '+equation(separation,['u₁','u₂','u₃'])+'.' : '';
+  let title, message, kind;
+  if (result === 'pending') {
+    title = 'Custom constraints';
+    message = 'Apply constraints in Set Constraints to start.';
+    kind = 'good';
+  } else if (result === 'feasible') {
+    title = tested;
+    message = 'This center satisfies all constraints. In the original coordinates, x = '+vector(times(c,problem.scale ?? value('preset-scale')))+'.';
+    kind = 'good';
+  } else if (result === 'empty') {
+    title = 'Below the minimum feasible volume';
+    message = 'Every nonempty preset contains a ball of radius 0.10 in the scaled problem coordinates. The current enclosure is smaller than that ball.';
+    kind = 'bad';
+  } else if (result === 'undecided') {
+    title = 'Iteration or numerical limit reached';
+    message = 'Feasibility remains undecided.';
+    kind = 'bad';
+  } else {
+    title = stage === 0 ? tested : 'C'+problem.rows[separation.index].id+' supplies the cut';
+    message = stage === 0 ? red+' '+searchStages[stage][1] : searchStages[stage][1];
+    if (stage === 1 && separation.boundary > 1) message += ' The actual constraint boundary lies beyond the unit ball.';
+    kind = stage === 0 ? 'bad' : 'good';
+  }
+  const stageLink = $('stage-lesson');
+  stageLink.hidden = !!result || stage === 0;
+  stageLink.textContent = stage === 1 ? 'Part 2 · Forward map' : stage === 2 ? 'Part 1 · Cut and enclose' : 'Part 2 · Inverse map';
+  stageLink.onclick = () => openLesson(stage === 2 ? 'cut' : 'map',true);
+  const questions = result === 'pending' ? [] : [
+    ['Does c = '+vector(c)+' satisfy all constraints? Enter yes or no.',excess.every(e => e <= 0) ? 'yes' : 'no','Check the residual of each listed inequality.'],
+    ...(separation ? [
+      ['Enter the number of any violated constraint.',input => excess[Number(input)-1] > 0,'A positive residual marks a violated constraint.'],
+      ['Enter the next center in scaled problem coordinates u (±0.005 per coordinate).',separation.nextC,'Map the new center back using c + Ly.']
+    ] : []),
+    ['Can the search stop with a feasibility verdict? Enter yes or no.',result === 'empty' || result === 'feasible' ? 'yes' : 'no','A feasible center or a certified volume test gives a verdict.']
+  ];
+  updatePractice('search',questions,JSON.stringify([problem.rows,n,round]));
+  const status = $('search-status');
+  status.dataset.kind = kind;
+  status.innerHTML = '<strong>'+title+'</strong><p>'+message+'</p>';
+  const metric = n === 2 ? 'area' : 'volume';
+  $('search-volume-rule').textContent = problem.pending ? 'Apply constraints to begin.'
+    : problem.inradius ? 'A nonempty preset contains a ball of radius 0.10 in u coordinates.'
+    : 'For custom constraints, volume measures progress.';
+  $('search-stats').hidden = !!problem.pending;
+  $('search-stats').innerHTML = stat((n === 2 ? 'Area relative to start' : 'Volume relative to start'),percentage(ratio))
+    + stat('Minimum if feasible',problem.inradius ? percentage(radiusLimit) : 'No certified bound')
+    + (stage >= 2 ? stat('Next '+metric,percentage(ratio*next.ratio)) : '');
+  $('search-legend').innerHTML = key('old','dash','Current enclosure')
+    + (showPoly && faces.length ? key('poly','fill','Feasible region') : '')
+    + (separation && !(ball && separation.boundary > 1.5) ? key('bad','dash','Violated constraint boundary') : '')
+    + (stage >= 1 ? key('keep','fill',stage >= 2 ? 'Surviving half' : 'Central cut') : '')
+    + (stage >= 2 ? key('next','','New enclosure') : '');
+  $('round-label').textContent = 'Iteration '+(round+1);
+  $('round-slider').max = trace.length-1;
+  $('round-slider').value = round;
+  $('round-slider').disabled = trace.length === 1;
+  $('round-slider').setAttribute('aria-valuetext','Iteration '+(round+1));
+  $('previous').disabled = round === 0 && stage === 0;
+  $('next-step').disabled = !!result;
+  $('finish-search').disabled = !!result;
+  $('play').disabled = !!result;
+  $('play').textContent = playTimer === null ? 'Play' : 'Pause';
+  $('toggle-poly').textContent = showPoly ? 'Hide feasible region' : 'Show feasible region';
+  $('toggle-poly').setAttribute('aria-pressed',String(showPoly));
+  $('constraint-details').hidden = !!problem.pending;
+  $('constraint-list').innerHTML = problem.rows.map((row,i) => {
+    const violation = excess[i] > 0;
+    const mark = separation?.index === i ? 'selected' : violation ? 'violated' : '';
+    return '<li class="'+mark+'"><span class="identifier">C'+row.id+'</span><span class="inequality">'
+      +equation(row,['u₁','u₂','u₃'])+'</span><span class="verdict" aria-label="'+(violation ? 'violated' : 'satisfied')+'">'+(violation ? '×' : '✓')+'</span></li>';
+  }).join('');
+  $('bound-detail').textContent = !problem.inradius ? 'The custom search box gives an outer bound. The feasible region can be arbitrarily thin or empty, so volume here tracks progress only.' : 'Each nonempty preset contains a ball of radius 0.10 in the scaled problem coordinates. '
+    +'Even at the largest settings, the box coordinates in its principal axes are bounded by 0.91, 0.275 and (in 3D) 0.24 in absolute value, so the box fits in the unit ball. The minimum '+metric+' is '
+    +percentage(radiusLimit)+' of the unit ball’s '+metric+'. Each center test uses the inequalities in initial unit-ball coordinates.';
+  setStageButtons('search-steps',stage,!!result);
+}
+
+function setStageButtons(id,active,done = false) {
+  for (const button of $(id).querySelectorAll('button[data-stage]')) {
+    button.disabled = done && +button.dataset.stage !== 0;
+    button.setAttribute('aria-pressed',String(+button.dataset.stage === active));
+  }
+}
+
+const drawLesson = {cut:drawConstruction,map:drawMap,playground:() => drawPlayground(),search:drawSearch};
+function render() {
+  const {lesson,n} = state;
+  const controls = $('preset-controls');
+  if (lesson === 'playground' && controls.parentElement !== $('setup-parameters')) {
+    $('setup-parameters').append(controls);
+  } else if (lesson === 'search' && controls.parentElement === $('setup-parameters')) {
+    $('case').after(controls);
+  }
+  $('search-offset').disabled = $('case').value === 'center';
+  $('search-offset-value').textContent = fmt($('case').value === 'center' ? 0 : value('search-offset'),2);
+  $('search-width-value').textContent = fmt(value('search-width'),2);
+  $('search-rotation-value').textContent = value('search-rotation')+'°';
+  drawLesson[lesson]();
+  all('.only-3').forEach(item => item.hidden = n !== 3);
+  all('.view-help').forEach(item => item.textContent = n === 3 ? 'Drag to orbit · + and − to zoom' : '+ and − to zoom');
+  all('canvas').forEach(item => item.classList.toggle('rotatable',n === 3));
+}
+let frame = 0;
+function requestRender() {
+  if (!frame) frame = requestAnimationFrame(() => {frame = 0; render();});
+}
+
+let playTimer = null;
+function pauseSearch() {
+  if (playTimer !== null) clearInterval(playTimer);
+  playTimer = null;
+}
+function nextStep() {
+  if (state.trace[state.round].result) return;
+  if (state.stage < 3) state.stage++;
+  else {
+    state.stage = 0;
+    state.round++;
+    if (state.trace[state.round].result) pauseSearch();
+  }
+  requestRender();
+}
+function previousStep() {
+  pauseSearch();
+  if (state.stage > 0) state.stage--;
+  else if (state.round > 0) {state.round--;state.stage = 3;}
+  requestRender();
+}
+function openLesson(lesson, focusTab = false) {
+  pauseSearch();
+  state.lesson = lesson;
+  Object.keys(drawLesson).forEach(id => {
+    const active = id === lesson;
+    $(id).hidden = !active;
+    $('tab-'+id).setAttribute('aria-selected',String(active));
+    $('tab-'+id).tabIndex = active ? 0 : -1;
+  });
+  if (focusTab) $('tab-'+lesson).focus();
+  requestRender();
+}
+
+const lessons = Object.keys(drawLesson);
+lessons.forEach((id,i) => {
+  const tab = $('tab-'+id);
+  tab.addEventListener('click',() => openLesson(id));
+  tab.addEventListener('keydown',event => {
+    let next;
+    if (event.key === 'ArrowRight') next = (i+1)%lessons.length;
+    if (event.key === 'ArrowLeft') next = (i-1+lessons.length)%lessons.length;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = lessons.length-1;
+    if (next === undefined) return;
+    event.preventDefault();
+    openLesson(lessons[next],true);
+  });
+});
+all('[data-dim]').forEach(button => button.addEventListener('click',() => {
+  if (+button.dataset.dim === state.n) return;
+  state.n = +button.dataset.dim;
+  restoreDraft();
+  all('[data-dim]').forEach(b => b.setAttribute('aria-pressed',String(b === button)));
+  updateProblem();
+  requestRender();
+}));
+
+['cut-angle','cut-elevation','map-axis','map-angle','map-offset'].forEach(id => $(id).addEventListener('input',requestRender));
+$('flip-cut').addEventListener('click',() => {state.flipped = !state.flipped; requestRender();});
+
+let mapAnimation = 0;
+function moveMap(target) {
+  cancelAnimationFrame(mapAnimation);
+  const range = $('map-progress');
+  const start = +range.value;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    range.value = target;
+    requestRender();
+    return;
+  }
+  const beginning = performance.now();
+  const duration = 840 * Math.abs(target-start)/100;
+  if (!duration) return;
+  function tick(now) {
+    const elapsed = clamp((now-beginning)/duration,0,1);
+    range.value = Math.round(start+(target-start)*elapsed*elapsed*(3-2*elapsed));
+    requestRender();
+    if (elapsed < 1) mapAnimation = requestAnimationFrame(tick);
+  }
+  mapAnimation = requestAnimationFrame(tick);
+}
+$('map-progress').addEventListener('input',() => {cancelAnimationFrame(mapAnimation);requestRender();});
+$('normalize').addEventListener('click',() => moveMap(100));
+$('reverse-map').addEventListener('click',() => moveMap(0));
+
+$('case').addEventListener('change',() => {
+  const selected = $('case').value;
+  $('search-width').value = selected === 'narrow' ? .12 : .23;
+  $('search-offset').value = selected === 'narrow' ? .61 : .50;
+  updateProblem();
+  requestRender();
+});
+['search-offset','search-width','search-rotation'].forEach(id => $(id).addEventListener('input',() => {
+  updateProblem();
+  requestRender();
+}));
+all('#search-steps button').forEach(button => button.addEventListener('click',() => {
+  pauseSearch();
+  state.stage = +button.dataset.stage;
+  requestRender();
+}));
+$('round-slider').addEventListener('input',() => {
+  pauseSearch();
+  state.round = value('round-slider');
+  state.stage = 0;
+  requestRender();
+});
+$('toggle-poly').addEventListener('click',() => {state.showPoly = !state.showPoly;requestRender();});
+$('restart').addEventListener('click',() => {pauseSearch();state.round = 0;state.stage = 0;requestRender();});
+$('next-step').addEventListener('click',() => {pauseSearch();nextStep();});
+$('previous').addEventListener('click',previousStep);
+$('finish-search').addEventListener('click',() => {
+  pauseSearch();
+  state.round = state.trace.length-1;
+  state.stage = 0;
+  requestRender();
+});
+$('play').addEventListener('click',() => {
+  if (playTimer !== null) pauseSearch();
+  else {
+    playTimer = setInterval(nextStep,780);
+    nextStep();
+  }
+  requestRender();
+});
+
+all('[data-camera-reset]').forEach(button => button.addEventListener('click',() => {
+  Object.assign(views[state.lesson],{yaw:.68,pitch:.50,zoom:1});
+  requestRender();
+}));
+all('canvas').forEach(canvas => {
+  let drag = null;
+  canvas.addEventListener('pointerdown',event => {
+    if (state.n !== 3 || event.button !== 0) return;
+    const {yaw,pitch} = views[state.lesson];
+    drag = {x:event.clientX,y:event.clientY,yaw,pitch,id:event.pointerId};
+    canvas.setPointerCapture(event.pointerId);
+    canvas.classList.add('dragging');
+  });
+  canvas.addEventListener('pointermove',event => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const camera = views[state.lesson];
+    camera.yaw = drag.yaw + (event.clientX-drag.x)*.011;
+    camera.pitch = clamp(drag.pitch+(event.clientY-drag.y)*.011,-1.49,1.49);
+    requestRender();
+  });
+  canvas.addEventListener('lostpointercapture',() => {
+    drag = null;
+    canvas.classList.remove('dragging');
+  });
+  canvas.addEventListener('keydown',event => {
+    const camera = views[state.lesson];
+    if (event.key === '+' || event.key === '=') camera.zoom = Math.min(2,camera.zoom*1.13);
+    else if (event.key === '-') camera.zoom = Math.max(.55,camera.zoom/1.13);
+    else if (state.n === 3 && event.key.startsWith('Arrow')) {
+      if (event.key === 'ArrowLeft') camera.yaw -= .12;
+      if (event.key === 'ArrowRight') camera.yaw += .12;
+      if (event.key === 'ArrowUp') camera.pitch = Math.min(1.49,camera.pitch+.12);
+      if (event.key === 'ArrowDown') camera.pitch = Math.max(-1.49,camera.pitch-.12);
+    } else return;
+    event.preventDefault();
+    requestRender();
+  });
+});
+const resize = new ResizeObserver(requestRender);
+all('canvas').forEach(canvas => resize.observe(canvas));
+const setup = {applied:{}, drafts:{}, normalized:false, fraction:0, animation:0};
+views.playground = views.search;
+
+function appendInput(a = [], b = '0', relation = '<=') {
+  const row = $('input-body').insertRow();
+  for (let i = 0; i <= state.n; i++) {
+    if (i === state.n) {
+      const select = document.createElement('select');
+      select.setAttribute('aria-label','Relation');
+      for (const op of ['<=','>=','=']) select.add(new Option(op,op));
+      select.value = relation;
+      row.insertCell().append(select);
+    }
+    const input = document.createElement('input');
+    input.inputMode = 'decimal';
+    input.setAttribute('aria-label',i === state.n ? 'Right hand side' : 'Coefficient '+['x','y','z'][i]);
+    input.value = i === state.n ? b : a[i] ?? '0';
+    row.insertCell().append(input);
+  }
+  const remove = document.createElement('button');
+  remove.className = 'btn';
+  remove.textContent = 'Remove';
+  remove.onclick = () => {row.remove(); markDraft();};
+  row.insertCell().append(remove);
+}
+
+function draftRows() {
+  return [...$('input-body').rows].map(row => {
+    const fields = [...row.querySelectorAll('input')].map(input => input.value.trim());
+    return [fields.slice(0,-1),fields.at(-1),row.querySelector('select').value];
+  });
+}
+
+function markDraft() {
+  setup.drafts[state.n] = {rows:draftRows(), radius:$('box-radius').value};
+  $('input-message').textContent = 'Apply constraints to use these edits in the Simulator.';
+  $('add-row').disabled = $('input-body').rows.length >= 50;
+}
+
+function restoreDraft() {
+  const draft = setup.drafts[state.n];
+  $('input-head').innerHTML = ['x','y','z'].slice(0,state.n)
+    .map(label => '<th scope="col">'+label+'</th>').join('')
+    + '<th scope="col" aria-label="Relation"></th><th scope="col" aria-label="Right hand side"></th><th scope="col">Actions</th>';
+  $('input-body').replaceChildren();
+  $('box-radius').value = draft?.radius ?? 2;
+  (draft?.rows ?? [[['-1'],'-1']]).forEach(row => appendInput(...row));
+  $('add-row').disabled = $('input-body').rows.length >= 50;
+  $('input-message').textContent = '';
+}
+
+function boundedProblem(n, radius, entries) {
+  const scale = Math.sqrt(n)*radius;
+  const rows = [];
+  function append(a,b) {
+    const length = norm(a);
+    rows.push({a:length ? times(a,1/length) : a,
+      b:length ? b/length/scale : b, id:rows.length+1});
+  }
+  for (const [a,b,relation] of entries) {
+    if (relation !== '>=') append(a,b);
+    if (relation !== '<=') append(times(a,-1),-b);
+  }
+  for (const axis of identity(n)) {
+    append(axis,radius);
+    append(times(axis,-1),radius);
+  }
+  return {n,rows,scale,radius};
+}
+
+function applyConstraints() {
+  const radius = Number($('box-radius').value);
+  const entries = draftRows();
+  const valid = s => /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i.test(s)
+    && Number.isFinite(Number(s)) && Math.abs(Number(s)) <= 1e6
+    && (Number(s) === 0 ? !/[1-9]/.test(s.split(/e/i)[0]) : Math.abs(Number(s)) >= 1e-6);
+  const invalid = entries.findIndex(([a,b]) => ![...a,b].every(valid));
+  if (!(radius >= .001 && radius <= 1000) || invalid >= 0) {
+    $('input-message').textContent = invalid >= 0
+      ? 'Row '+(invalid+1)+': use finite decimals, with nonzero magnitudes from 0.000001 to 1000000.'
+      : 'Enter a box half-width from 0.001 to 1000.';
+    return;
+  }
+  setup.applied[state.n] = boundedProblem(state.n,radius,entries.map(([a,b,r]) => [a.map(Number),Number(b),r]));
+  markDraft();
+  $('input-message').textContent = '';
+  updateProblem();
+  requestRender();
+}
+
+function drawPlayground() {
+  const active = $('case').value === 'custom';
+  $('custom-editor').hidden = !active;
+  $('preset-scale-controls').hidden = active;
+  $('setup-case').value = $('case').value;
+  const problem = state.problem;
+  const scale = problem.scale ?? (active ? 1 : value('preset-scale'));
+  const size = scale**(1-setup.fraction);
+  const plot = painter($('playground-canvas'),state.n,views.playground,1.22*Math.max(scale,1),zeros(state.n),1,setup.fraction === 1 ? 'u' : 'x');
+  if (!problem.pending) contour(plot,zeros(state.n),identity(state.n).map(row => times(row,size)),oldStyle);
+  if (problem.radius) {
+    const halfWidth = problem.radius / scale * size;
+    const corners = Array.from({length:2**state.n},(_,i) =>
+      Array.from({length:state.n},(_,j) => i & (1<<j) ? halfWidth : -halfWidth));
+    corners.forEach((corner,i) => corner.forEach((_,j) => {
+      if (!(i & (1<<j))) plot.line([corner,corners[i | (1<<j)]],{stroke:palette.box,width:1});
+    }));
+  }
+  if (state.showPoly) drawPolytope(plot,problemFaces(problem).map(face => face.map(p => times(p,size))));
+  $('setup-region').textContent = state.showPoly ? 'Hide feasible region' : 'Show feasible region';
+  $('coord-toggle').disabled = !!problem.pending;
+  $('setup-legend').innerHTML = problem.pending ? '' : key('old','dash','Enclosing ball')
+    +(active ? key('box','','Search box') : '')
+    +(state.showPoly && problemFaces(problem).length ? key('poly','fill','Feasible region') : '');
+  $('playground-label').textContent = problem.pending ? 'Apply custom constraints to begin'
+    : setup.fraction === 1 ? 'Scaled problem coordinates · u'
+    : setup.fraction === 0 ? 'Original coordinates · x' : 'Scaling…';
+  $('setup-definition').textContent = active
+    ? 'The custom problem consists of your inequalities together with the bounds −R ≤ xⱼ ≤ R.'
+    : 'Each preset comes from a family with a known outer bound. Rotation, offset and width change its inequalities.';
+  $('setup-bound').textContent = problem.pending ? 'Apply the constraints and box half-width R to show the enclosing ball.'
+    : active ? 'The ball reaches the corners of the search box, so S = √nR = '+fmt(scale)+'.'
+    : 'The preset fits in a ball of radius S = '+fmt(scale)+' in the original coordinates.';
+  $('math-info').textContent = 'Divide x by S to get u. The enclosing ball has radius one in u coordinates, and a · x ≤ b becomes (Sa) · u ≤ b.';
+  const row = problem.rows.find(({a}) => norm(a)>0);
+  $('scale-example').textContent = row
+    ? 'C'+row.id+' · Original: '+equation({...row,b:row.b*scale})
+      +' · Scaled: '+equation(row,['u₁','u₂','u₃'])
+    : '';
+  $('open-simulator').disabled = active && !setup.applied[state.n];
+}
+
+$('setup-case').onchange = () => {
+  $('case').value = $('setup-case').value;
+  $('case').dispatchEvent(new Event('change'));
+};
+$('preset-scale').oninput = requestRender;
+$('open-simulator').onclick = () => openLesson('search',true);
+$('setup-region').onclick = () => {state.showPoly = !state.showPoly; requestRender();};
+$('input-body').oninput = markDraft;
+$('box-radius').oninput = markDraft;
+$('add-row').onclick = () => {appendInput(); markDraft();};
+$('load-preset').onchange = event => {
+  const menu = event.currentTarget;
+  if (!menu.value) return;
+  const narrow = menu.value === 'narrow';
+  const preset = makeProblem(state.n,menu.value,narrow ? .61 : .50,18,narrow ? .12 : .23);
+  $('input-body').replaceChildren();
+  preset.rows.forEach(({a,b}) => appendInput(a,b));
+  if (Number($('box-radius').value) < 1) $('box-radius').value = 1;
+  menu.value = '';
+  markDraft();
+};
+$('apply-input').onclick = applyConstraints;
+$('coord-toggle').onclick = () => {
+  setup.normalized = !setup.normalized;
+  $('coord-toggle').textContent = setup.normalized ? 'Show original coordinates' : 'Show normalized coordinates';
+  cancelAnimationFrame(setup.animation);
+  const from = setup.fraction, to = Number(setup.normalized), start = performance.now();
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function tick(now) {
+    const t = reduced ? 1 : Math.min(1,(now-start)/550);
+    setup.fraction = from+(to-from)*t;
+    requestRender();
+    if (t < 1) setup.animation = requestAnimationFrame(tick);
+  }
+  setup.animation = requestAnimationFrame(tick);
+};
+const exercises = {};
+for (const [id,target] of [['map','map-practice-anchor'],['search','search-practice-anchor']]) {
+  const panel = document.createElement('details');
+  panel.className = 'practice';
+  panel.innerHTML = '<summary>Practice</summary><form><label>Exercise <select></select></label>'
+    + '<label><span class="prompt"></span><input required></label>'
+    + '<button class="btn">Check answer</button><p role="status"></p></form>';
+  $(target).after(panel);
+  const form = panel.querySelector('form');
+  const select = panel.querySelector('select');
+  const input = panel.querySelector('input');
+  const feedback = panel.querySelector('[role=status]');
+  const exercise = exercises[id] = {panel,select,input,feedback};
+  function clearAnswer() {
+    panel.classList.remove('try-again');
+    $(id).classList.remove('practice-highlight');
+    feedback.textContent = '';
+  }
+  function prompt() {
+    clearAnswer();
+    input.value = '';
+    panel.querySelector('.prompt').textContent = exercise.questions[select.selectedIndex]?.[0] ?? '';
+  }
+  exercise.prompt = prompt;
+  select.onchange = prompt;
+  panel.ontoggle = () => {if (!panel.open) clearAnswer();};
+  form.onsubmit = event => {
+    event.preventDefault();
+    const [,answer,hint] = exercise.questions[select.selectedIndex];
+    const entry = input.value.trim().toLowerCase().replace('−','-');
+    const numbers = entry.split(/[ ,]+/).map(Number);
+    const correct = typeof answer === 'function' ? answer(entry)
+      : Array.isArray(answer) ? numbers.length === answer.length && numbers.every((v,i) => Math.abs(v-answer[i]) <= .005)
+      : entry === answer;
+    panel.classList.toggle('try-again',!correct);
+    $(id).classList.toggle('practice-highlight',!correct);
+    feedback.textContent = correct ? 'Correct. '+hint : 'Try again. '+hint;
+  };
+}
+function updatePractice(id,questions,key) {
+  const exercise = exercises[id];
+  if (exercise.key === key) return;
+  exercise.key = key;
+  exercise.questions = questions;
+  exercise.panel.hidden = !questions.length;
+  const index = exercise.select.selectedIndex;
+  exercise.select.replaceChildren(...questions.map((_,i) => new Option('Question '+(i+1),i)));
+  exercise.select.selectedIndex = Math.max(0,Math.min(index,questions.length-1));
+  exercise.prompt();
+}
+for (const id of ['show-radii','show-shift','show-contact','map-point']) $(id).oninput = requestRender;
+for (const id of cutInputs) $(id).oninput = requestRender;
+$('unit-ball').onclick = () => {
+  for (const id of cutCenterInputs) $(id).value = 0;
+  for (const id of cutRadiusInputs) $(id).value = 1;
+  $('old-angle').value = 0;
+  requestRender();
+};
+$('edit-problem').onclick = () => openLesson('playground',true);
+restoreDraft();
+updateProblem();
+requestRender();
+</script>
+<script>
+// One delegated controller serves static controls and regenerated lesson content.
+(() => {
+  const tip = document.createElement('div');
+  tip.id = 'math-tooltip'; tip.className = 'math-tooltip';
+  tip.setAttribute('role','tooltip'); tip.hidden = true;
+  document.body.append(tip);
+  let active = null, pending = null, timer = 0, leaveTimer = 0, dragging = false;
+  const interactive = 'button,input,select,textarea,a,summary';
+  const clean = el => el.textContent.replace(/\s+/g,' ').trim();
+  function bind(el,id) {
+    if (!el || !HELP[id]) return;
+    el.dataset.help = id;
+    if (!el.matches(interactive) && !el.hasAttribute('tabindex')) el.tabIndex = 0;
+  }
+  function close() {
+    clearTimeout(timer); clearTimeout(leaveTimer); pending = null;
+    if (active) {
+      const ids = (active.getAttribute('aria-describedby') || '').split(/\s+/).filter(id=>id && id!==tip.id);
+      if (ids.length) active.setAttribute('aria-describedby',ids.join(' '));
+      else active.removeAttribute('aria-describedby');
+    }
+    active = null; tip.hidden = true;
+  }
+  function position() {
+    if (!active?.isConnected || !active.getClientRects().length) return close();
+    const r = active.getBoundingClientRect(), t = tip.getBoundingClientRect();
+    const left = Math.max(12,Math.min(r.left+(r.width-t.width)/2,innerWidth-t.width-12));
+    const below = r.bottom+10;
+    const top = below+t.height <= innerHeight-12 ? below : Math.max(12,r.top-t.height-10);
+    tip.style.left = left+'px'; tip.style.top = top+'px';
+  }
+  function show(el) {
+    if (dragging || !el?.isConnected || !HELP[el.dataset.help]) return;
+    close(); active = el;
+    tip.textContent = HELP[el.dataset.help].text;
+    const ids = new Set((el.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));
+    ids.add(tip.id); el.setAttribute('aria-describedby',[...ids].join(' '));
+    tip.hidden = false; position();
+  }
+  function schedule(el) {
+    clearTimeout(leaveTimer);
+    if (active === el || pending === el) return;
+    close(); pending = el; timer = setTimeout(()=>show(el),400);
+  }
+  function target(node) {return node instanceof Element ? node.closest('[data-help]') : null;}
+  const presets = {offset:'offset-preset',narrow:'narrow-preset',center:'center-preset',empty:'empty-preset',custom:'tab-playground'};
+  const byId = {
+    'normalize':'normalize','reverse-map':'reverse','map-axis':'radius',
+    'map-angle':'rotation','map-offset':'offset','map-progress':'progress','cut-angle':'angle',
+    'cut-canvas':'direction','cut-elevation':'elevation','flip-cut':'flip','apply-input':'apply','manual-radius':'scale',
+    'round-slider':'iteration','map-point-values':'point',
+    'bound-detail':'minimum','round-label':'iteration'
+  };
+  function wrapTerms(root,terms) {
+    if (!root) return;
+    const nodes = [], walker = document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+    while(walker.nextNode()) {
+      const n=walker.currentNode;
+      const parentHelp=n.parentElement.closest('[data-help]');
+      if ((!parentHelp || parentHelp===root) && !n.parentElement.closest('button,script,style')) nodes.push(n);
+    }
+    const entries = Object.entries(terms).sort((a,b)=>b[0].length-a[0].length);
+    for (const node of nodes) {
+      const value=node.textContent; let offset=0, parts=[], found=false;
+      while(offset<value.length) {
+        let match=null;
+        for (const [term,id] of entries) {
+          const i=value.indexOf(term,offset);
+          if(i>=0 && (!match || i<match.i)) match={i,term,id};
+        }
+        if(!match) break;
+        found=true; parts.push(document.createTextNode(value.slice(offset,match.i)));
+        const span=document.createElement('span');span.textContent=match.term;bind(span,match.id);parts.push(span);
+        offset=match.i+match.term.length;
+      }
+      if(found) {parts.push(document.createTextNode(value.slice(offset)));node.replaceWith(...parts);}
+    }
+  }
+  function annotate() {
+    observer.disconnect();
+    for(const [id,help] of Object.entries(byId)) bind($(id),help);
+    bind($('coord-toggle'),!setup.normalized?'scaled':'unscaled');
+    for(const id of ['case','setup-case']) bind($(id),presets[$(id).value]);
+    for(const el of document.querySelectorAll('label,h3,.key,.graph-label,.tabbar button,.steps button,.actions button,summary,.constraint-list .verdict')) {
+      const text=clean(el), id=HELP_LABELS.get(text);
+      if(id) bind(el,id);
+      if(el.matches('label[for]')) {
+        const control=$(el.htmlFor);
+        if(control?.dataset.help) bind(el,control.dataset.help);
+      }
+    }
+    for(const el of document.querySelectorAll('#input-head th')) {
+      bind(el,['x','y','z'].includes(clean(el))?'coefficient':HELP_LABELS.get(clean(el)));
+    }
+    for(const el of document.querySelectorAll('[data-coeff]')) bind(el,'coefficient');
+    for(const el of document.querySelectorAll('[data-rhs]')) bind(el,'rhs');
+    for(const el of document.querySelectorAll('#input-body select')) bind(el,'relation');
+    for(const el of document.querySelectorAll('#constraint-list li.selected')) bind(el,'selected');
+    const status=$('search-status');
+    bind(status,state.trace?.[state.round]?.result==='empty'?'infeasible-preset':
+      state.trace?.[state.round]?.result==='feasible'?'found':null);
+    if(!state.trace?.[state.round]?.result) status.removeAttribute('data-help');
+    // Touch-only siblings expose help without consuming a control's normal action.
+    for(const el of document.querySelectorAll('[data-help]')) {
+      if(!el.matches(interactive) || el.classList.contains('help-touch')) continue;
+      if(el.closest('[data-help]')!==el) continue;
+      if(el.nextElementSibling?.classList.contains('help-touch')) {el.nextElementSibling.dataset.help=el.dataset.help;continue;}
+      const button=document.createElement('button');button.type='button';button.className='help-touch';
+      button.textContent='?';button.setAttribute('aria-label','Explain '+(el.getAttribute('aria-label') || clean(el) || el.id));
+      button.dataset.help=el.dataset.help;el.after(button);
+    }
+    if(active && (!active.isConnected || !active.dataset.help)) close();
+    else if(active) {tip.textContent=HELP[active.dataset.help].text;position();}
+    observer.observe(document.querySelector('main'),{childList:true,subtree:true,characterData:true});
+    observer.observe(document.querySelector('header'),{childList:true,subtree:true,characterData:true});
+  }
+  let touchPress=false;
+  const observer=new MutationObserver(annotate);
+  document.addEventListener('pointerover',e=>{const el=target(e.target);if(el && e.pointerType!=='touch') schedule(el);});
+  document.addEventListener('pointerout',e=>{
+    const el=target(e.target);
+    if(el && !el.contains(e.relatedTarget) && !tip.contains(e.relatedTarget)) {
+      clearTimeout(timer);pending=null;
+      leaveTimer=setTimeout(()=>{if(!active?.contains(document.activeElement))close();},150);
+    }
+  });
+  tip.addEventListener('pointerenter',()=>clearTimeout(leaveTimer));
+  tip.addEventListener('pointerleave',()=>{if(!active?.contains(document.activeElement))close();});
+  document.addEventListener('focusin',e=>{const el=target(e.target);if(el && !touchPress)show(el);});
+  document.addEventListener('focusout',e=>{if(target(e.target) && !active?.contains(e.relatedTarget))close();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+  document.addEventListener('click',e=>{
+    const el=target(e.target);
+    if(el?.classList.contains('help-touch')) {e.preventDefault();e.stopPropagation();if(active===el)close();else show(el);return;}
+    if(el && !el.matches(interactive) && matchMedia('(pointer:coarse)').matches) {
+      if(active===el && !tip.hidden) close();else show(el);
+    } else if(!el && !tip.contains(e.target)) close();
+  });
+  document.addEventListener('input',close,true);
+  document.addEventListener('change',()=>{close();annotate();},true);
+  document.addEventListener('pointerdown',e=>{touchPress=e.pointerType==='touch';if(e.target.matches('canvas')){dragging=true;close();}},true);
+  document.addEventListener('pointerup',()=>{dragging=false;setTimeout(()=>{touchPress=false;},0);});
+  document.addEventListener('pointercancel',()=>{dragging=false;});
+  document.querySelector('.tabbar').addEventListener('click',close);
+  document.querySelector('[aria-labelledby="dimension-label"]').addEventListener('click',close);
+  for(const id of ['next-step','previous','finish-search','play']) $(id)?.addEventListener('click',close);
+  window.addEventListener('resize',close);window.addEventListener('scroll',close,true);
+  annotate();
+})();
+</script>
+
+</body>
+</html>
