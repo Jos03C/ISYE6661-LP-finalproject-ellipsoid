@@ -218,7 +218,6 @@ details p {margin-top:6px}
 .matrix {margin-top:.65rem;font-variant-numeric:tabular-nums}
 .matrix caption {font-weight:700;text-align:left}
 .matrix td {text-align:right}
-#map:has(.practice[open]) #map-point-values,
 #search:has(.practice[open]) #search-status {display:none}
 .practice {margin:.75rem 0}
 .practice form {display:grid;gap:.5rem}
@@ -372,17 +371,16 @@ details p {margin-top:6px}
             <dd><div class="formula" data-help="map-back" tabindex="0"><math display="block"><mi>x</mi><mo>=</mo><mi>c</mi><mo>+</mo><msup><mi>M</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>y</mi></math></div></dd></div>
           </dl>
         </section>
-      <section class="card lesson-workbench map-workbench" aria-label="Transformation calculations and practice">
+      <section class="card lesson-workbench map-workbench" aria-label="Transformation matrices and test point">
         <div class="map-calculations">
           <h3>Transformation matrices</h3>
           <div id="matrix-panel"></div>
         </div>
-        <div class="map-exercise">
+        <div>
           <h3>Test point</h3>
           <label for="map-point">Position along the marked direction</label>
           <input id="map-point" type="range" min="0" max="1.25" step=".05" value="1">
           <p id="map-point-input" class="formula"></p>
-          <div id="map-practice-anchor"></div>
           <div id="map-point-values" class="formula output"></div>
         </div>
       </section>
@@ -1426,6 +1424,10 @@ function drawConstruction() {
     + key('next','dot','New center <math><msub><mi>c</mi><mtext>new</mtext></msub></math>');
 }
 
+function mathTuple(values) {
+  return '<mrow><mo>(</mo>'+values.map(x => '<mn>'+fmt(x)+'</mn>').join('<mo>,</mo>')+'<mo>)</mo></mrow>';
+}
+
 function drawConstructionReadouts(n,center,shift,next) {
   const oldCenter = '<msub><mi>c</mi><mtext>old</mtext></msub>';
   const newCenter = '<msub><mi>c</mi><mtext>new</mtext></msub>';
@@ -1438,13 +1440,12 @@ function drawConstructionReadouts(n,center,shift,next) {
   const vol = ellipsoid => '<mrow><mi mathvariant="normal">Vol</mi><mo>(</mo>'+ellipsoid+'<mo>)</mo></mrow>';
   const ratio = '<mfrac>'+vol(newE)+vol(oldE)+'</mfrac><mo>=</mo>'+parallel
     + '<msup><mrow><mo>(</mo>'+across+'<mo>)</mo></mrow><mrow><mi>n</mi><mo>−</mo><mn>1</mn></mrow></msup>';
-  const tuple = v => '<mrow><mo>(</mo>'+v.map(x => '<mn>'+fmt(x)+'</mn>').join('<mo>,</mo>')+'<mo>)</mo></mrow>';
   const readout = (label,formula,result) => '<div><strong>'+label+'</strong><div class="formula"><math>'
     +formula+'<mo>≈</mo>'+result+'</math></div></div>';
   $('cut-stats').innerHTML =
-    readout('New center',newCenter+'<mo>=</mo>'+oldCenter+'<mo>+</mo>'+displacement,tuple(center))
+    readout('New center',newCenter+'<mo>=</mo>'+oldCenter+'<mo>+</mo>'+displacement,mathTuple(center))
     + readout(n === 2 ? 'Area ratio' : 'Volume ratio',ratio,'<mn>'+fmt(next.ratio,4)+'</mn>')
-    + readout('Center shift','<mi>Δc</mi><mo>=</mo>'+newCenter+'<mo>−</mo>'+oldCenter+'<mo>=</mo>'+displacement,tuple(shift))
+    + readout('Center shift','<mi>Δc</mi><mo>=</mo>'+newCenter+'<mo>−</mo>'+oldCenter+'<mo>=</mo>'+displacement,mathTuple(shift))
     + readout('Parallel radius','<msub><mi>r</mi><mo>∥</mo></msub><mo>=</mo>'+parallel,'<mn>'+fmt(next.parallel)+'</mn>')
     + readout('Across radius','<msub><mi>r</mi><mo>⊥</mo></msub><mo>=</mo>'+across,'<mn>'+fmt(next.across)+'</mn>');
   $('cut-setup').innerHTML = [
@@ -1511,11 +1512,24 @@ function drawMap() {
   const q = dot(centered,mul(A,centered));
   const inside = q <= 1+1e-12;
   $('map-point-input').textContent = 'c = '+vector(center)+' · x = '+vector(x);
-  $('map-point-values').innerHTML = '<strong>Full transform</strong><div>y = '+vector(y)+'</div>'
-    +'<div>c + M⁻¹y = '+vector(at(center,L,y))+'</div>'
-    +'<div>(x − c)ᵀA(x − c) = '+fmt(q,4)+'</div>'
-    +'<div>‖y‖² = '+fmt(dot(y,y),4)+'</div>'
-    +'<strong>'+(inside ? 'Inside or on boundary' : 'Outside')+'</strong>';
+  const recovered = at(center,L,y);
+  const squaredNorm = dot(y,y);
+  const difference = '<mrow><mo>(</mo><mi>x</mi><mo>−</mo><mi>c</mi><mo>)</mo></mrow>';
+  const inverse = '<msup><mi>M</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup>';
+  const normSquared = '<msup><mrow><mo>‖</mo><mi>y</mi><mo>‖</mo></mrow><mn>2</mn></msup>';
+  function equation(left, tex, result) {
+    const tuple = Array.isArray(result);
+    const value = tuple ? mathTuple(result) : '<mn>'+fmt(result,4)+'</mn>';
+    const texValue = tuple ? vector(result) : fmt(result,4);
+    return '<math display="block"><semantics><mrow>'+left+'<mo>≈</mo>'+value+'</mrow>'
+      +'<annotation encoding="application/x-tex">'+tex+String.raw`\approx `+texValue+'</annotation></semantics></math>';
+  }
+  $('map-point-values').innerHTML = '<strong>Full transform</strong>'
+    + equation('<mi>y</mi>','y',y)
+    + equation('<mi>c</mi><mo>+</mo>'+inverse+'<mi>y</mi>','c+M^{-1}y',recovered)
+    + equation('<msup>'+difference+'<mi>T</mi></msup><mi>A</mi>'+difference,'(x-c)^{T}A(x-c)',q)
+    + equation(normSquared,String.raw`\lVert y\rVert^{2}`,squaredNorm)
+    + '<strong>'+(inside ? 'Inside or on boundary' : 'Outside')+'</strong>';
   $('matrix-panel').innerHTML = '<div class="matrix-grid">'+[['A',A],['M',M],['M⁻¹',L]].map(([name,matrix]) =>
     '<table class="matrix"><caption>'+name+'</caption><tbody>'+matrix.map(row =>
       '<tr>'+row.map(entry => '<td>'+fmt(entry,3)+'</td>').join('')+'</tr>').join('')+'</tbody></table>').join('')
@@ -1525,10 +1539,6 @@ function drawMap() {
     + axes.map((axis,i) => '<tr><th scope="row">'+vector(axis)+'</th>'
       + [1/radii[i]**2,1/radii[i],radii[i]].map(entry => '<td>'+fmt(entry,3)+'</td>').join('')+'</tr>').join('')
     + '</tbody></table></div>';
-  updatePractice('map',[
-    ['For x = '+vector(x)+', enter the coordinates of y (within 0.005 per coordinate).',y,'Subtract c, then multiply by M.'],
-    ['Is x inside or on the ellipsoid? Enter yes or no.',inside ? 'yes' : 'no','Compare the squared norm of y with 1.']
-  ],JSON.stringify([x,y]));
   $('map-legend').innerHTML = key('next','','Ellipsoid <i>E</i>','mapped') + key('keep','fill','Corresponding cut')
     + key('bad','dot','Test point') + (s < 1 ? key('old','dash','Target unit ball') : '');
 }
@@ -1653,7 +1663,7 @@ function drawSearch() {
     ] : []),
     ['Can the search stop with a feasibility verdict? Enter yes or no.',result === 'empty' || result === 'feasible' ? 'yes' : 'no','A feasible center or a certified volume test gives a verdict.']
   ];
-  updatePractice('search',questions,JSON.stringify([problem.rows,n,round]));
+  updateSearchPractice(questions,JSON.stringify([problem.rows,n,round]));
   const status = $('search-status');
   status.dataset.kind = kind;
   status.innerHTML = '<strong>'+title+'</strong><p>'+message+'</p>';
@@ -2060,22 +2070,22 @@ $('coord-toggle').onclick = () => {
   }
   setup.animation = requestAnimationFrame(tick);
 };
-const exercises = {};
-for (const [id,target] of [['map','map-practice-anchor'],['search','search-practice-anchor']]) {
+const searchPractice = createSearchPractice();
+function createSearchPractice() {
   const panel = document.createElement('details');
   panel.className = 'practice';
   panel.innerHTML = '<summary>Practice</summary><form><label>Exercise <select></select></label>'
     + '<label><span class="prompt"></span><input required></label>'
     + '<button class="btn">Check answer</button><p role="status"></p></form>';
-  $(target).after(panel);
+  $('search-practice-anchor').after(panel);
   const form = panel.querySelector('form');
   const select = panel.querySelector('select');
   const input = panel.querySelector('input');
   const feedback = panel.querySelector('[role=status]');
-  const exercise = exercises[id] = {panel,select,input,feedback};
+  const exercise = {panel,select,input,feedback};
   function clearAnswer() {
     panel.classList.remove('try-again');
-    $(id).classList.remove('practice-highlight');
+    $('search').classList.remove('practice-highlight');
     feedback.textContent = '';
   }
   function prompt() {
@@ -2095,12 +2105,13 @@ for (const [id,target] of [['map','map-practice-anchor'],['search','search-pract
       : Array.isArray(answer) ? numbers.length === answer.length && numbers.every((v,i) => Math.abs(v-answer[i]) <= .005)
       : entry === answer;
     panel.classList.toggle('try-again',!correct);
-    $(id).classList.toggle('practice-highlight',!correct);
+    $('search').classList.toggle('practice-highlight',!correct);
     feedback.textContent = correct ? 'Correct. '+hint : 'Try again. '+hint;
   };
+  return exercise;
 }
-function updatePractice(id,questions,key) {
-  const exercise = exercises[id];
+function updateSearchPractice(questions,key) {
+  const exercise = searchPractice;
   if (exercise.key === key) return;
   exercise.key = key;
   exercise.questions = questions;
