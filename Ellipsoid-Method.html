@@ -2176,10 +2176,8 @@ $('unit-ball').onclick = () => {
 };
 $('edit-problem').onclick = () => openLesson('playground',true);
 restoreDraft();
-// Start the standalone preview at the new example.
-$('case').value = 'tiny';
-$('case').dispatchEvent(new Event('change'));
-openLesson('search');
+updateProblem();
+requestRender();
 </script>
 <script>
 // One delegated controller serves static controls and regenerated lesson content.
