@@ -225,6 +225,7 @@ details p {margin-top:6px}
 .practice-highlight .graph {outline:2px solid #a76419;outline-offset:-2px}
 .practice-highlight #constraint-list .violated {outline:1px solid #a76419}
 .try-again [role=status] {color:#8a4314}
+.width-scale {display:flex;justify-content:space-between;align-items:baseline;color:var(--muted);font-size:.78rem}
 </style>
 </head>
 <body>
@@ -392,6 +393,7 @@ details p {margin-top:6px}
 <div class="card controls setup-controls">
 <label for="setup-case">Problem family</label><select id="setup-case">
 <option value="offset">Offset polytope</option><option value="narrow">Narrow polytope</option>
+<option value="tiny">Tiny feasible</option>
 <option value="center">Center feasible</option><option value="empty">Inconsistent constraints</option>
 <option value="custom">Custom constraints</option></select>
 <div id="preset-scale-controls"><label for="preset-scale">Original radius S</label>
@@ -407,6 +409,7 @@ details p {margin-top:6px}
 <select id="load-preset" aria-label="Load preset">
 <option value="" selected>Load preset</option>
 <option value="offset">Offset polytope</option><option value="narrow">Narrow polytope</option>
+<option value="tiny">Tiny feasible</option>
 <option value="center">Center feasible</option><option value="empty">Inconsistent constraints</option>
 </select>
 <button class="primary" id="apply-input">Apply constraints</button>
@@ -472,6 +475,7 @@ details p {margin-top:6px}
           <select id="case">
             <option value="custom">Custom constraints</option><option value="offset" selected>Offset polytope</option>
             <option value="narrow">Narrow polytope</option>
+            <option value="tiny">Tiny feasible</option>
             <option value="center">Center feasible</option>
             <option value="empty">Inconsistent constraints</option>
           </select>
@@ -479,8 +483,13 @@ details p {margin-top:6px}
           <input id="search-offset" type="range" min=".32" max=".62" value=".50" step=".01">
           <label for="search-rotation">Rotation <output id="search-rotation-value" for="search-rotation"></output></label>
           <input id="search-rotation" type="range" min="-180" max="180" value="18">
-          <label for="search-width">Half-width <output id="search-width-value" for="search-width"></output></label>
-          <input id="search-width" type="range" min=".12" max=".29" value=".23" step=".01">
+          <div id="standard-width"><label for="search-width">Half-width <output id="search-width-value" for="search-width"></output></label>
+          <input id="search-width" type="range" min=".12" max=".29" value=".23" step=".01"></div>
+          <div id="tiny-settings" hidden>
+            <label for="tiny-width">Width <output id="tiny-width-value" for="tiny-width">0.001</output></label>
+            <input id="tiny-width" type="range" min="-6" max="-1" step="0.1" value="-3">
+            <div class="width-scale"><span>10<sup>−6</sup></span><span>log scale</span><span>10<sup>−1</sup></span></div>
+          </div>
           </div>
           <div class="actions">
             <button type="button" class="btn" id="toggle-poly" aria-pressed="true">Hide feasible region</button>
@@ -776,6 +785,10 @@ const HELP = {
     ],
     "text": "A relatively thin feasible region illustrating the difficulty of searching inside a small region."
   },
+  "tiny-preset": {
+    "labels": ["Tiny feasible"],
+    "text": "Primal and dual feasibility together with a positive duality-gap tolerance define a small triangle in 2D or a small tetrahedron in 3D."
+  },
   "center-preset": {
     "labels": [
       "Center feasible"
@@ -949,7 +962,7 @@ const HELP = {
     "labels": [
       "Minimum if feasible"
     ],
-    "text": "For built-in presets, a feasible system contains a ball of radius 0.10. This percentage is its area or volume relative to the initial unit ball. A smaller enclosure proves infeasibility for this family only."
+    "text": "This lower bound uses the ball guaranteed to fit inside a nonempty instance of the selected preset. The percentage is relative to the initial unit ball."
   },
   "next-area": {
     "labels": [
@@ -1041,8 +1054,13 @@ const multiply = (A, B) => transpose(transpose(B).map(column => mul(A, column)))
 const cross = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]];
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const fmt = (value, digits = 3) => (Math.abs(value) < 0.5 * 10**(-digits) ? 0 : value).toFixed(digits);
-const vector = p => '(' + p.map(value => fmt(value)).join(', ') + ')';
-const percentage = value => (100 * value).toFixed(2) + '%';
+const vector = (p,digits=3) => '(' + p.map(value => fmt(value,digits)).join(', ') + ')';
+const percentage = value => {
+  const percent = 100 * value;
+  return (percent > 0 && percent < .005 ? percent.toExponential(2) : percent.toFixed(2)) + '%';
+};
+const tinyDefaultEpsilon = 1e-3;
+const epsilonText = value => Number(value.toPrecision(3)).toString();
 
 function solve(A, b) {
   if (b.length === 2) {
@@ -1070,26 +1088,40 @@ function construction(d) {
   return {c:times(d, 1/(n+1)), L, parallel, across, ratio};
 }
 
-function makeProblem(n, caseName, offset, angle, halfWidth) {
+function makeProblem(n, caseName, offset, angle, width) {
   const heading = radians(angle);
   const u = [Math.cos(heading), Math.sin(heading)];
   const v = [-u[1], u[0]];
   if (n === 3) {u.push(0); v.push(0);}
   const axes = n === 2 ? [u,v] : [u,v,[0,0,1]];
-  const p = caseName === 'center' ? zeros(n) : add(times(u, offset), n === 2 ? times(v,.05) : add(times(v,.05),[0,0,.05]));
-  const widths = [halfWidth,.225,.19].slice(0,n);
   const rows = [];
   function append(a, b) {
     const length = norm(a);
     rows.push({a:times(a,1/length), b:b/length, id:rows.length+1});
   }
+  if (caseName === 'tiny') {
+    const epsilon = width;
+    const primal = axes[0], dual = axes[n-1];
+    const budget = n === 2 ? primal : add(primal,axes[1]);
+    append(times(primal,-1),0);
+    if (n === 3) append(times(axes[1],-1),0);
+    append(budget,offset);
+    append(times(dual,-1),-.5);
+    const gap = sub(times(dual,offset),times(primal,.5));
+    append(gap,epsilon);
+    // In model coordinates p=b−ε, λ=1/2+ε/(4b), and (in 3D) s=ε/2.
+    // This point clears each face by at least ε/4 over the slider's range.
+    return {n,rows,inradius:epsilon/4,epsilon,gap};
+  }
+  const p = caseName === 'center' ? zeros(n) : add(times(u, offset), n === 2 ? times(v,.05) : add(times(v,.05),[0,0,.05]));
+  const widths = [width,.225,.19].slice(0,n);
   axes.forEach((axis, i) => {
     append(times(axis,-1), widths[i]-dot(axis,p));
     append(axis, widths[i]+dot(axis,p));
   });
   const bevel = axes.reduce((a, axis, i) => add(a, times(axis, 1/widths[i])), zeros(n));
   append(bevel, dot(bevel,p)+1.2);
-  if (caseName === 'empty') append(u, dot(u,p)-halfWidth-.11);
+  if (caseName === 'empty') append(u, dot(u,p)-width-.11);
   // The box contains B(p,.10), and .10 * ||bevel|| is less than 1.2.
   // The extra constraint in the inconsistent preset makes the family empty.
   return {rows, n, inradius:.10};
@@ -1552,21 +1584,23 @@ function updateProblem() {
   const active = mode === 'custom';
   $('preset-controls').hidden = active;
   state.problem = active ? setup.applied[state.n] ?? {n:state.n,rows:[],pending:true}
-    : makeProblem(state.n,mode,value('search-offset'),value('search-rotation'),value('search-width'));
+    : makeProblem(state.n,mode,value('search-offset'),value('search-rotation'),
+      mode === 'tiny' ? 10 ** value('tiny-width') : value('search-width'));
   state.trace = state.problem.pending ? [{c:zeros(state.n),L:identity(state.n),ratio:1,excess:[],result:'pending'}]
     : ellipsoidTrace(state.problem);
   state.round = 0;
   state.stage = 0;
 }
 
-function equation({a,b}, coordinates = ['x₁','x₂','x₃']) {
+function equation({a,b}, coordinates = ['x₁','x₂','x₃'], digits=3) {
+  const threshold = .5 * 10**(-digits);
   return a.flatMap((term,i) => {
-    if (Math.abs(term) < .0005) return [];
+    if (Math.abs(term) < threshold) return [];
     const name = coordinates[i];
-    const coefficient = Math.abs(Math.abs(term)-1) < .0005 ? '' : fmt(Math.abs(term),3);
+    const coefficient = Math.abs(Math.abs(term)-1) < threshold ? '' : fmt(Math.abs(term),digits);
     const sign = term < 0 ? '− ' : '+ ';
     return [sign+coefficient+name];
-  }).join(' ').replace(/^\+ /,'')+' ≤ '+fmt(b,3);
+  }).join(' ').replace(/^\+ /,'')+' ≤ '+fmt(b,digits);
 }
 
 function problemFaces(problem) {
@@ -1578,6 +1612,7 @@ function drawSearch() {
   const {n,stage,trace,round,showPoly,problem} = state;
   const faces = showPoly ? problemFaces(problem) : [];
   const record = trace[round];
+  const digits = problem.epsilon ? Math.ceil(-Math.log10(problem.epsilon))+2 : 3;
   const {c,L,ratio,excess,separation,result} = record;
   const ball = stage === 1 || stage === 2;
   const center = ball ? zeros(n) : c;
@@ -1587,8 +1622,9 @@ function drawSearch() {
   const normal = separation?.d;
   const radius = Math.max(...L.map(norm));
   const focus = ball || radius > .45 ? zeros(n) : c;
-  const extent = ball ? 1.28 : radius > .45 ? Math.max(1.27,1.2*radius) : Math.max(.19,1.55*radius);
-  const plot = painter($('search-canvas'),n,views.search,extent,focus,ball ? 1 : extent < .63 ? .4 : 1,ball ? 'y' : 'u');
+  const extent = ball ? 1.28 : radius > .45 ? Math.max(1.27,1.2*radius) : Math.max(problem.epsilon || .19,1.55*radius);
+  const gridLevel = problem.epsilon && extent < .19 ? extent : extent < .63 ? .4 : 1;
+  const plot = painter($('search-canvas'),n,views.search,extent,focus,gridLevel,ball ? 'y' : 'u');
 
   if (separation && stage >= 2) halfBall(plot,center,transform,normal);
   if (showPoly) {
@@ -1622,8 +1658,8 @@ function drawSearch() {
     : result === 'undecided' ? 'Undecided' : result === 'pending' ? 'Set up constraints' : searchStages[stage][0];
   $('search-stage-title').textContent = stageTitle;
   $('search-space-label').textContent = ball ? 'Current unit-ball coordinates · y' : 'Scaled problem coordinates · u';
-  const tested = 'Center in u coordinates: c = '+vector(c);
-  const red = separation ? 'Constraint in u coordinates · C'+problem.rows[separation.index].id+' · '+equation(separation,['u₁','u₂','u₃'])+'.' : '';
+  const tested = 'Center in u coordinates: c = '+vector(c,digits);
+  const red = separation ? 'Constraint in u coordinates · C'+problem.rows[separation.index].id+' · '+equation(separation,['u₁','u₂','u₃'],digits)+'.' : '';
   let title, message, kind;
   if (result === 'pending') {
     title = 'Custom constraints';
@@ -1631,11 +1667,12 @@ function drawSearch() {
     kind = 'good';
   } else if (result === 'feasible') {
     title = tested;
-    message = 'This center satisfies all constraints. In the original coordinates, x = '+vector(times(c,problem.scale ?? value('preset-scale')))+'.';
+    message = 'This center satisfies all constraints. In the original coordinates, x = '+vector(times(c,problem.scale ?? value('preset-scale')),digits)+'.';
+    if (problem.epsilon) message += ' Duality gap in model coordinates: '+epsilonText(dot(problem.gap,c))+' ≤ '+epsilonText(problem.epsilon)+'.';
     kind = 'good';
   } else if (result === 'empty') {
     title = 'Below the minimum feasible volume';
-    message = 'Every nonempty preset contains a ball of radius 0.10 in the scaled problem coordinates. The current enclosure is smaller than that ball.';
+    message = 'Every nonempty instance of this preset contains a ball of radius '+epsilonText(problem.inradius)+' in scaled coordinates. The current enclosure is smaller than that ball.';
     kind = 'bad';
   } else if (result === 'undecided') {
     title = 'Iteration or numerical limit reached';
@@ -1652,7 +1689,7 @@ function drawSearch() {
   stageLink.textContent = stage === 1 ? 'Part 2 · Forward map' : stage === 2 ? 'Part 1 · Cut and enclose' : 'Part 2 · Inverse map';
   stageLink.onclick = () => openLesson(stage === 2 ? 'cut' : 'map',true);
   const questions = result === 'pending' ? [] : [
-    ['Does c = '+vector(c)+' satisfy all constraints? Enter yes or no.',excess.every(e => e <= 0) ? 'yes' : 'no','Check the residual of each listed inequality.'],
+    ['Does c = '+vector(c,digits)+' satisfy all constraints? Enter yes or no.',excess.every(e => e <= 0) ? 'yes' : 'no','Check the residual of each listed inequality.'],
     ...(separation ? [
       ['Enter the number of any violated constraint.',input => excess[Number(input)-1] > 0,'A positive residual marks a violated constraint.'],
       ['Enter the next center in scaled problem coordinates u (±0.005 per coordinate).',separation.nextC,'Map the new center back using c + Ly.']
@@ -1665,7 +1702,7 @@ function drawSearch() {
   status.innerHTML = '<strong>'+title+'</strong><p>'+message+'</p>';
   const metric = n === 2 ? 'area' : 'volume';
   $('search-volume-rule').textContent = problem.pending ? 'Apply constraints to begin.'
-    : problem.inradius ? 'A nonempty preset contains a ball of radius 0.10 in u coordinates.'
+    : problem.inradius ? 'Guaranteed inner radius for this preset when feasible: '+epsilonText(problem.inradius)+' in u coordinates.'
     : 'For custom constraints, volume measures progress.';
   $('search-stats').hidden = !!problem.pending;
   $('search-stats').innerHTML = stat((n === 2 ? 'Area relative to start' : 'Volume relative to start'),percentage(ratio))
@@ -1693,9 +1730,11 @@ function drawSearch() {
     const violation = excess[i] > 0;
     const mark = separation?.index === i ? 'selected' : violation ? 'violated' : '';
     return '<li class="'+mark+'"><span class="identifier">C'+row.id+'</span><span class="inequality">'
-      +equation(row,['u₁','u₂','u₃'])+'</span><span class="verdict" aria-label="'+(violation ? 'violated' : 'satisfied')+'">'+(violation ? '×' : '✓')+'</span></li>';
+      +equation(row,['u₁','u₂','u₃'],digits)+'</span><span class="verdict" aria-label="'+(violation ? 'violated' : 'satisfied')+'">'+(violation ? '×' : '✓')+'</span></li>';
   }).join('');
-  $('bound-detail').textContent = !problem.inradius ? 'The custom search box gives an outer bound. The feasible region can be arbitrarily thin or empty, so volume here tracks progress only.' : 'Each nonempty preset contains a ball of radius 0.10 in the scaled problem coordinates. '
+  $('bound-detail').textContent = !problem.inradius ? 'The custom search box gives an outer bound. The feasible region can be arbitrarily thin or empty, so volume here tracks progress only.'
+    : problem.epsilon ? 'The feasible region fits inside the initial unit ball and contains a ball with radius equal to one quarter of the selected width. Rotation preserves distances, so the feasible '+metric+' is at least '+percentage(radiusLimit)+' of the initial '+metric+'.'
+    : 'Each nonempty instance of this preset contains a ball of radius 0.10 in the scaled problem coordinates. '
     +'Even at the largest settings, the box coordinates in its principal axes are bounded by 0.91, 0.275 and (in 3D) 0.24 in absolute value, so the box fits in the unit ball. The minimum '+metric+' is '
     +percentage(radiusLimit)+' of the unit ball’s '+metric+'. Each center test uses the inequalities in initial unit-ball coordinates.';
   setStageButtons('search-steps',stage,!!result);
@@ -1716,6 +1755,14 @@ function render() {
     $('setup-parameters').append(controls);
   } else if (lesson === 'search' && controls.parentElement === $('setup-parameters')) {
     $('case').after(controls);
+  }
+  const tiny = $('case').value === 'tiny';
+  $('standard-width').hidden = tiny;
+  $('tiny-settings').hidden = !tiny;
+  if (tiny) {
+    const width = epsilonText(state.problem.epsilon);
+    $('tiny-width-value').textContent = width;
+    $('tiny-width').setAttribute('aria-valuetext',width);
   }
   $('search-offset').disabled = $('case').value === 'center';
   $('search-offset-value').textContent = fmt($('case').value === 'center' ? 0 : value('search-offset'),2);
@@ -1819,12 +1866,13 @@ $('reverse-map').addEventListener('click',() => moveMap(0));
 
 $('case').addEventListener('change',() => {
   const selected = $('case').value;
+  if (selected === 'tiny') $('tiny-width').value = Math.log10(tinyDefaultEpsilon);
   $('search-width').value = selected === 'narrow' ? .12 : .23;
   $('search-offset').value = selected === 'narrow' ? .61 : .50;
   updateProblem();
   requestRender();
 });
-['search-offset','search-width','search-rotation'].forEach(id => $(id).addEventListener('input',() => {
+['search-offset','search-width','tiny-width','search-rotation'].forEach(id => $(id).addEventListener('input',() => {
   updateProblem();
   requestRender();
 }));
@@ -2017,6 +2065,7 @@ function drawPlayground() {
     : setup.fraction === 0 ? 'Original coordinates · x' : 'Scaling…';
   $('setup-definition').textContent = active
     ? 'The custom problem consists of your inequalities together with the bounds −R ≤ xⱼ ≤ R.'
+    : problem.epsilon ? 'The width limits the gap between the primal and dual objective values in the rotated, scaled coordinates.'
     : 'Each preset comes from a family with a known outer bound. Rotation, offset and width change its inequalities.';
   $('setup-bound').textContent = problem.pending ? 'Apply the constraints and box half-width R to show the enclosing ball.'
     : active ? 'The ball reaches the corners of the search box, so S = √nR = '+fmt(scale)+'.'
@@ -2044,7 +2093,7 @@ $('load-preset').onchange = event => {
   const menu = event.currentTarget;
   if (!menu.value) return;
   const narrow = menu.value === 'narrow';
-  const preset = makeProblem(state.n,menu.value,narrow ? .61 : .50,18,narrow ? .12 : .23);
+  const preset = makeProblem(state.n,menu.value,narrow ? .61 : .50,18,menu.value === 'tiny' ? tinyDefaultEpsilon : narrow ? .12 : .23);
   $('input-body').replaceChildren();
   preset.rows.forEach(({a,b}) => appendInput(a,b));
   if (Number($('box-radius').value) < 1) $('box-radius').value = 1;
@@ -2127,8 +2176,10 @@ $('unit-ball').onclick = () => {
 };
 $('edit-problem').onclick = () => openLesson('playground',true);
 restoreDraft();
-updateProblem();
-requestRender();
+// Start the standalone preview at the new example.
+$('case').value = 'tiny';
+$('case').dispatchEvent(new Event('change'));
+openLesson('search');
 </script>
 <script>
 // One delegated controller serves static controls and regenerated lesson content.
@@ -2176,7 +2227,7 @@ requestRender();
     close(); pending = el; timer = setTimeout(()=>show(el),400);
   }
   function target(node) {return node instanceof Element ? node.closest('[data-help]') : null;}
-  const presets = {offset:'offset-preset',narrow:'narrow-preset',center:'center-preset',empty:'empty-preset',custom:'tab-playground'};
+  const presets = {offset:'offset-preset',narrow:'narrow-preset',tiny:'tiny-preset',center:'center-preset',empty:'empty-preset',custom:'tab-playground'};
   const byId = {
     'normalize':'normalize','reverse-map':'reverse','map-axis':'radius',
     'map-angle':'rotation','map-offset':'offset','map-progress':'progress','cut-angle':'angle',
